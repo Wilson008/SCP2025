@@ -1,0 +1,189 @@
+# EATXT deployment on a clean machine — reproduction report
+
+**Date:** 2026-12-18  
+**Repository state tested (baseline):** commit `c79da41` ("add more information")  
+**Question:** An independent reviewer could not launch EATXT via *Run As → Eclipse Application*,
+while the two authors could. Is this a code/configuration problem or an operating problem?
+
+**Short answer:** It is a repository/configuration problem. Following `README.md` /
+`User_Manual.pdf` step by step on a clean machine fails **every time**, even with the exact
+Eclipse version and Java version the manual recommends. The authors could run it only because
+their own workspaces contained state that is not in Git.
+
+---
+
+## 1. Clean environment
+
+Everything was set up in an isolated folder (`C:\eatxt-clean`). The authors' Eclipse
+installation, `~/.p2` cache and workspaces were not used.
+
+| Item | Detail |
+|---|---|
+| OS / CPU | Windows 11 x64 |
+| Eclipse installs | Fresh unzips of *Eclipse Modeling Tools* **2023-06** (JDT 3.34, PDE 3.17, bundled JustJ JRE 17.0.7) and **2025-06** (JDT 3.42, PDE 3.20, bundled JustJ JRE 21) |
+| Xtext | Installed from the matching release-train site, as a user would via Marketplace / Install New Software: Xtext 2.31 (2023-06) and 2.39 (2025-06) |
+| Isolation | `-Duser.home=C:/eatxt-clean/home/<version>` in each `eclipse.ini`, so there was no shared p2 pool or Oomph state. Each scenario used a brand-new workspace and its own **fresh `git clone`** |
+| Extra JDK | Temurin JDK 11.0.33, used only in scenario S3 |
+
+The GUI steps (import, *Set as Active Target Platform*, running the MWE2 workflow, launching the
+runtime Eclipse, opening `example.eatxt`) were done in the real Eclipse UI. Files and folders
+were handed to Eclipse through its launcher (`eclipse.exe <folder>`, `--launcher.openFile`).
+That opens the same *Import Projects* wizard and editors a user would get.
+
+### Scenarios
+
+| ID | Eclipse | Workspace default JRE | Represents |
+|---|---|---|---|
+| S1 | 2023-06 | bundled Java 17 | The newest Eclipse the manual lists as tested, with the Java level the manual asks for in step 4a |
+| S2 | 2025-06 | bundled Java 21 | A reviewer who downloads the current Eclipse |
+| S3 | 2023-06 | JDK 11 | A reviewer who follows the prerequisite "Java version no less than 11" |
+
+---
+
+## 2. Results (baseline, before any change)
+
+| Step (manual) | S1 2023-06 / Java 17 | S2 2025-06 / Java 21 | S3 2023-06 / JDK 11 |
+|---|---|---|---|
+| 2. Import projects | OK (11 projects) | OK | OK |
+| 3. Set as Active Target Platform | **OK**: all 5 update sites still resolve (old Orbit *drops* URLs redirect to *drops2*) | OK | OK |
+| Errors left after step 3 | 13 (as the manual says) | **21** | **14** |
+| 4. Run `GenerateEatxt.mwe2` | **FAILS** | FAILS (see below) | FAILS |
+| Run As → Eclipse Application | Runtime starts, but the **EATXT editor cannot open** | — | — |
+
+### S1: the documented, tested setup fails
+
+1. After the target platform is active, 13 errors remain. Ten of them come from the generated
+   code that is not in Git: three *"Project … is missing required source folder: 'src-gen'"*
+   (`org.bumble.eatxt`, `.ide`, `.ui`) and seven MANIFEST errors about exported packages that
+   would only exist in the generated code. The other three are
+   ***"The project cannot be built until build path errors are resolved"***.
+   ![S1 problems](reproduction/s1-2306-after-target-problems.jpg)
+2. Because of that build path error, JDT does **not compile `org.bumble.eatxt` at all**:
+   `bin/` holds 0 class files. That includes `EatxtMWE2MetaModelRegistrar.java`, which the MWE2
+   workflow needs.
+3. Running the workflow (with *Proceed* in the "Errors exist" dialog, as the manual says)
+   fails with
+   `XtextLinkingDiagnostic: null:11 Couldn't resolve reference to JvmType 'EatxtMWE2MetaModelRegistrar'`.
+   ![S1 MWE2 failure](reproduction/s1-2306-mwe2-failure.jpg)
+   This is exactly *Common Problem 2* in the manual. The manual blames the Java version, but
+   here it happens on Java 17. The real cause is the chicken-and-egg problem in steps 1–2.
+4. So `src-gen` is never created. *Run As → Eclipse Application* still starts a runtime
+   Eclipse after another *Proceed* dialog. But opening `example.eatxt` shows
+   ***"Plug-in org.bumble.eatxt.ui was unable to load class org.bumble.eatxt.ui.EatxtExecutableExtensionFactory"***
+   (`ClassNotFoundException`). The editor does not work.
+   ![S1 runtime failure](reproduction/s1-2306-runtime-editor-failure.jpg)
+
+**Why it works for the authors:** their working copies already contain `src-gen/` and
+`xtend-gen/` from earlier generator runs. Git ignores these folders (`**/src-gen`,
+`**/xtend-gen`), so they never reach a fresh clone. Once the folders exist, even empty,
+JDT compiles the registrar and MWE2 can run.
+
+### S2: newer Eclipse adds a hard compiler error
+
+On top of everything in S1, Eclipse 2025-06 refuses to compile the old EAST-ADL plugins:
+
+* `Compiling for Java version '1.5' is no longer supported` (`org.artop.eel.common`)
+* `Compiling for Java version '1.6' is no longer supported` (`org.eclipse.eatop.common`, `org.eclipse.eatop.geastadl.edit`)
+
+These are set by their `.settings/org.eclipse.jdt.core.prefs` (compliance 1.5/1.6). The errors
+cascade: `org.eclipse.eatop.common` produces no classes, so `org.bumble.eatxt.common` cannot resolve
+`EastADLURIFactory`, and so on.
+![S2 problems](reproduction/s2-2506-after-target-problems.jpg)
+
+### S3: the "Java ≥ 11" prerequisite is wrong
+
+With JDK 11 as the workspace JRE (allowed by *Prerequisites 1*), `org.bumble.eatxt` also reports
+***"The project was not built due to 'release 17 is not found in the system'"***. That project is
+compiled with `compliance=17` and `release=enabled`, while its MANIFEST still says
+`Bundle-RequiredExecutionEnvironment: JavaSE-11`, and the saved launch configuration
+`Launch Runtime Eclipse.launch` asks for a `JavaSE-11` JRE.
+![S3 problems](reproduction/s3-2306-jdk11-after-target-problems.jpg)
+
+---
+
+## 3. Root causes (ranked by impact)
+
+| # | Cause | Effect | Evidence |
+|---|---|---|---|
+| R1 | Generated folders `src-gen/`, `xtend-gen/` are git-ignored, and the `.classpath` files require them | On a fresh clone nothing in `org.bumble.eatxt` compiles, so MWE2 cannot start, so the editor never gets generated. **This alone blocks every user except those with an older working copy.** | S1 |
+| R2 | Inconsistent Java levels: compliance 1.5/1.6/1.8/17 across plugins, BREE `JavaSE-11` on a project compiled for 17, launch config pinned to `JavaSE-11`, `.classpath` using whatever the workspace default JRE is | Fails on JDK 11 (S3). Fails on any current Eclipse (S2), since JDT no longer compiles for Java below 1.8 | S2, S3 |
+| R3 | The documentation contradicts itself: Java ≥ 11 vs ≥ 17. It says "set the target platform" but also "install Sphinx 0.13.1 / LSP4J 0.24 into your IDE". It misdiagnoses Problem 2. It points to another repository that needs an invitation. It names no exact Eclipse version | A careful reviewer can follow the text and still fail, and the troubleshooting section sends them the wrong way | Manual review |
+| R4 | The saved launch configuration has bundle validation turned off (`automaticValidate=false`) | Missing or broken bundles are not reported before launch. The user sees a runtime Eclipse that looks fine but has no working editor | S1 |
+| R5 | The 2021-03 target platform has no SWT for macOS on Apple Silicon (`org.eclipse.swt.cocoa.macosx.aarch64` returns 404 on the 4.19 update site; x86_64 is present) | A reviewer on an M1/M2/M3 Mac with a native Eclipse cannot start the runtime Eclipse at all | Checked on the update site; not run (no Mac available) |
+| R6 | `org.bumble.eatxt.target.target` is out of sync with its source `.tpd` (`org.eclipse.sphinx.runtime.feature.group` is only in the `.tpd`) | No effect on a clean run (the `.target` resolves fine), but it confuses maintainers | Diff |
+
+Not a cause: all target-platform update sites still resolve (checked 2026-12-18).
+Sphinx 0.11.2 artifacts log "md5 digest" security warnings during resolution, but these are
+warnings only.
+
+---
+
+## 4. Phase 1 fixes and verification
+
+### 4.1 Changes (Phase 1)
+
+| Cause | Fix |
+|---|---|
+| R1 | `src-gen/` and `xtend-gen/` now exist in a fresh clone: each holds an empty `.gitkeep`, and `eatxt/.gitignore` ignores the folders' *contents* (`**/src-gen/*`, `!**/src-gen/.gitkeep`). `GenerateEatxt.mwe2` tells the Xtext cleaner to keep `.gitkeep` (`cleaner = { exclude = ".gitkeep" }`). |
+| R2 | All 9 plug-ins: compiler compliance, source and target `17` with `--release`; `Bundle-RequiredExecutionEnvironment: JavaSE-17`. Each `.classpath` is bound to the `JavaSE-17` execution environment, not the workspace default JRE. The launch configuration uses `JavaSE-17`. |
+| R3 | `README.md` rewritten as the single supported path, with exact versions and a troubleshooting table. It states that `User_Manual.pdf` is superseded. |
+| R4 | `Launch Runtime Eclipse.launch`: `automaticValidate=true`. |
+| R5 | Documented in the README (on Apple Silicon, use the x86_64 Eclipse under Rosetta). Not fixed in code: that would mean moving the target platform to Eclipse 2021-06 or newer. |
+| R6 | `.tpd` re-synced with the `.target`; `http://` changed to `https://`. |
+
+### 4.2 Re-test in new clean environments
+
+Same machine and Eclipse installations as in section 1, but new workspaces (`ws/v1-2306`,
+`ws/v2-2506`, `ws/v3-2306-jdk11`) and new source copies containing exactly the files a clone of the
+fixed repository contains (`git ls-files -co --exclude-standard`). Each run followed the README
+literally (steps 3 to 7).
+
+| Scenario | After target platform | MWE2 workflow | Problems after MWE2 | Runtime: `example.eatxt` in EATXT editor | Result |
+|---|---|---|---|---|---|
+| V1 = S1: Eclipse 2023-06, Java 17 | 30 errors, all "generated type/package missing"; `org.bumble.eatxt` **compiles** (`EatxtMWE2MetaModelRegistrar.class` present) | **`Done.`** | **0 errors** | **Opens**: highlighting, outline, cross-references resolved | **Pass** (before: fail) |
+| V2 = S2: Eclipse 2025-06 | Same 30; legacy plug-ins now compile (eatop.common 32 classes, before 0) | **`Done.`** | **0 errors** | **Opens** | **Pass** (before: fail) |
+| V3 = S3: Eclipse 2023-06, JDK 11 as only/default JRE | 9 × `Unbound classpath container: 'JRE System Library [JavaSE-17]'`: a clear, actionable message where before the build failed silently with "release 17 is not found" | — | — | — | **Fails as designed** |
+| V3, after adding a Java 17 runtime to *Installed JREs* (JDK 11 stays default) | 30, as V1 | **`Done.`** (ran on Java 17, chosen by the execution environment) | **0 errors** | (not repeated: same build as V1) | **Pass** |
+
+Further checks:
+
+* `.gitkeep` files survive the MWE2 run (the cleaner exclusion works), so a regenerated tree
+  can still be committed without losing the bootstrap.
+* `automaticValidate=true` produced no validation dialog: the bundle set is consistent.
+* In V2, Eclipse 2025-06 picked the system JDK 17 (`C:\Program Files\Java\jdk-17`) for MWE2 and the
+  runtime, because it matches `JavaSE-17`. Any Java 17+ works.
+* A **brand-new** runtime workspace shows a one-time, harmless dialog: "Could not find a valid
+  configuration for Intro Part". The 2021-03 target has no product intro. Click *OK*.
+* A transient p2 "Problems loading repositories" on one Eclipse restart (V3) went away with
+  *Reload Target Platform*.
+
+![V1 MWE2 success](reproduction/v1-2306-mwe2-success.jpg)
+![V1 runtime editor](reproduction/v1-2306-runtime-editor-works.jpg)
+![V2 runtime editor](reproduction/v2-2506-runtime-editor-works.jpg)
+![V3 before a Java 17 runtime is registered](reproduction/v3-2306-jdk11-unbound-javase17.jpg)
+
+### 4.3 New finding, still open: R7, the EAXML (de)serialisation plug-in is missing
+
+Once the editor could start, the re-test went further than the baseline ever did, and it found a
+defect that the configuration fixes cannot address:
+
+* Importing `org.bumble.eatxt.examples` (which contains `example.eaxml`) raises "*'Building' has
+  encountered a problem*". The Xtext builder fails with
+  `NoClassDefFoundError: org/eclipse/eatop/serialization/SerializationFactory`, thrown from
+  `Eastadl22ResourceImpl.createXMLLoad` (`lib/eastadl22.jar`). The call comes from
+  `EatxtScopeProvider.getEMFModel` while loading the `.eaxml`.
+* *Convert to EAXML…* fails with the same error and writes no file (V2). *Convert to EAtxt…*
+  reads `.eaxml` through the same class, so it is affected too.
+* Cause: the class lives in the plug-in `org.eclipse.eatop.serialization`. That plug-in exists in
+  the original `blended-modeling/eatxt` repository but never existed in this one. Commit
+  `4cb6430` ("Remove the dependency on serialization", 2025-04-15) removed the `Require-Bundle`
+  so that the manifest would resolve. The pre-compiled `eastadl22.jar` still calls the class
+  (`createXMLLoad`, `createXMLSave`, `createXMLHelper`).
+* This also explains "only my colleague and I could run it": a workspace that already contains
+  the original repository's projects supplies `org.eclipse.eatop.serialization` without anyone
+  noticing.
+* Not affected: editing `.eatxt` files (highlighting, validation, outline, references inside
+  `.eatxt` files).
+* Fix (pending a decision): add `org.eclipse.eatop.serialization` from `blended-modeling/eatxt`
+  (EPL) to `eatxt/plugins/`, restore the `Require-Bundle` entry, then re-test conversion in both
+  directions.

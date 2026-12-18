@@ -16,6 +16,6 @@ Require-Bundle: org.bumble.eatxt,
  org.aopalliance,
  io.github.classgraph,
  com.google.gson
-Bundle-RequiredExecutionEnvironment: JavaSE-1.8
+Bundle-RequiredExecutionEnvironment: JavaSE-17
 Export-Package: org.bumble.eatxt.ide.contentassist.antlr.internal,
  org.bumble.eatxt.ide.contentassist.antlr
