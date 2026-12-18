@@ -370,6 +370,6 @@ The wizard finished, but no file appeared, and nothing was reported.
 | G4 `example.eatxt` round trip | 3 extra `isElementary false;` | none; formatting differences only |
 | G5 *New → EAtxt File* | no file, no message | file created, correct content, opened |
 
-One more limitation was found while testing and is **not fixed**: *Convert to EAXML…* exports the
-active editor's model rather than the file that was right-clicked. With no EATXT editor open, it does
-nothing. This is finding F5 in [`roundtrip/README.md`](roundtrip/README.md#findings).
+One more defect was found while testing: *Convert to EAXML…* exported the active editor's model
+rather than the file that was right-clicked, and with no EATXT editor open it did nothing. It is fixed
+in its own commit. See finding F5 in [`roundtrip/README.md`](roundtrip/README.md#findings).

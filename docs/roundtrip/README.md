@@ -19,7 +19,7 @@ and 62 warnings.
 | Models that violate mandatory multiplicities | **Cannot be converted to EATXT** (by design of the grammar); see F1 |
 | Defects found in the existing conversion handlers | F2 (a failed import left an empty file, with no message) and F3 (a second export from the same editor wrote an empty file): **both fixed and re-tested** |
 | Defect found in the restored EAXML writer | F4 (unset optional attributes were written with their default value, or as `xsi:nil`): **fixed**; regression tests in [`regression/`](regression/README.md) |
-| Known limitation of *Convert to EAXML…* | F5: it exports the active editor's model, not the file that was right-clicked. **Not fixed** |
+| Defect in *Convert to EAXML…* | F5: it exported the active editor's model, not the file that was right-clicked: **fixed and re-tested** |
 
 ## Method
 
@@ -195,13 +195,29 @@ the fix only removes lines):
 Tests: [`regression/README.md`](regression/README.md) (script `run-regression.ps1` and GUI steps
 G1–G4). The `results/` files above predate the fix and still show the extra lines.
 
-**F5 (not fixed): *Convert to EAXML…* exports the active editor, not the selected file.** The
+**F5 (fixed): *Convert to EAXML…* exported the active editor, not the selected file.** The
 command is offered in the context menu of any `.eatxt` file. `SerialiseAsEaxmlHandler`, however,
-takes the model from `EditorUtils.getActiveXtextEditor(event)`. Right-clicking `b.eatxt` while the
-editor of `a.eatxt` is active writes `a`'s model under the name chosen for `b`. With no EATXT editor
-open, the command does nothing and shows no message. Workaround: open the file and make its editor
-active before converting. This behaviour predates this branch. The handler should load the selected
-file when the command comes from the Project Explorer.
+took the model from `EditorUtils.getActiveXtextEditor(event)`. Right-clicking `b.eatxt` while the
+editor of `a.eatxt` was active wrote `a`'s model under the name chosen for `b`. With no EATXT editor
+open, the command did nothing and showed no message. This behaviour predated this branch.
+
+Fix: the handler now exports the selected file. If that file is open in an editor, it uses the
+editor's content, as before, so unsaved changes are included. Otherwise it loads the file in the
+project's Xtext resource set (`IResourceSetProvider`), which resolves cross-references the same way
+the editor does. The handler is now created through `EatxtExecutableExtensionFactory` so that the
+provider can be injected. If the command runs without a selected `.eatxt` file, the active editor
+is used, and if there is none, a message says what to select. The save dialog names the source
+file and suggests `<name>.eaxml`.
+
+Re-test (rebuilt Windows package):
+
+| Case | Before | After |
+|---|---|---|
+| Right-click `example.eatxt`, no editor open | nothing happens | exported; byte-identical to the export from its open editor |
+| Right-click `defaults.eatxt` while the editor of `example.eatxt` is active | `example`'s model written | `defaults`' model written; byte-identical to the export from its own editor |
+| Right-click `example.eatxt` while its own editor is open | exported | exported, unchanged (same bytes) |
+
+Exporting unsaved editor changes was not re-tested; that path is the same code as before.
 
 ## Reproducing
 

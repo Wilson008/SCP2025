@@ -435,7 +435,7 @@
 	<extension
          point="org.eclipse.ui.handlers">
       <handler
-            class="org.bumble.eatxt.ui.handlers.SerialiseAsEaxmlHandler"
+            class="org.bumble.eatxt.ui.EatxtExecutableExtensionFactory:org.bumble.eatxt.ui.handlers.SerialiseAsEaxmlHandler"
             commandId="org.bumble.eatxt.ui.handlers.serialiseEaxml">
       </handler>
       <handler

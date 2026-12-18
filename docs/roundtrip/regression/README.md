@@ -9,6 +9,7 @@ the fixes.
 |---|---|---|
 | 1 | EATXT → EAXML → EATXT added `isElementary false;` to every `DesignFunctionType` | `run-regression.ps1` (R1, R2), GUI steps G1–G4 |
 | 2 | *New → EAtxt File* finished without creating a file and without an error | GUI step G5 |
+| F5 | *Convert to EAXML…* exported the active editor, not the right-clicked file | GUI step G6 |
 
 ## Automated check: `run-regression.ps1`
 
@@ -47,20 +48,19 @@ Run these in the unpacked package (`eatxt.exe`) with a new workspace. Use a proj
 the files under test, because the scope provider resolves references across the whole workspace.
 Write the outputs outside the workspace.
 
-> *Convert to EAXML…* exports the model of the **active editor**, not the file that was
-> right-clicked (finding F5 in [`../README.md`](../README.md#findings)). Open the file first, and
-> make sure its editor tab is the active one.
-
 | Step | Action | Expected |
 |---|---|---|
-| G1 | Open `example.eatxt` (from `eatxt/examples/org.bumble.eatxt.examples`), then *Convert to EAXML…* | No `IS-ELEMENTARY`, no `xsi:nil`; all 6 references written |
-| G2 | Open `defaults.eatxt`, then *Convert to EAXML…* | `IS-ELEMENTARY` only for `ExplicitFalse` (`false`) and `ExplicitTrue` (`true`) |
+| G1 | *Convert to EAXML…* on `example.eatxt` (from `eatxt/examples/org.bumble.eatxt.examples`) | No `IS-ELEMENTARY`, no `xsi:nil`; all 6 references written |
+| G2 | *Convert to EAXML…* on `defaults.eatxt` | `IS-ELEMENTARY` only for `ExplicitFalse` (`false`) and `ExplicitTrue` (`true`) |
 | G3 | *Convert to EAtxt…* on the G2 output | `isElementary false;` and `isElementary true;` kept; `Omitted` still has none |
 | G4 | *Convert to EAtxt…* on the G1 output | No `isElementary` lines; differs from `example.eatxt` only in formatting |
 | G5 | Right-click a project → *New → Other… → EAtxt File*; Name `wizardtest`, Package Name `WizardPackage`; *Finish* | `wizardtest.eatxt` is created in the selected folder, contains `EAPackage WizardPackage`, and opens in the editor |
+| G6 | Open `example.eatxt` in an editor, then right-click `defaults.eatxt` → *Convert to EAXML…* | The dialog title names `defaults.eatxt`; the output is the `defaults` model (finding F5) |
 
 Results on the rebuilt Windows package (`eatxt-1.0.0-win32.win32.x86_64.zip`, 2026-12-18): all
-five steps passed.
+six steps passed. G1–G5 were first run before the F5 fix, with each file open in the active editor.
+After the fix, G1 was repeated with no editor open, and G6 was run. Their outputs are
+byte-identical to the earlier G1 and G2 exports.
 
 * G1: 0 `IS-ELEMENTARY` and 0 `xsi:nil`, against 3 and 28 from the old package. The remaining output
   equals the old export (`../results/T1_step1.eaxml`) minus those lines.
