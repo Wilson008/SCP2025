@@ -23,6 +23,7 @@ import java.util.Map;
 import javax.xml.XMLConstants;
 import javax.xml.parsers.ParserConfigurationException;
 import javax.xml.parsers.SAXParser;
+import javax.xml.parsers.SAXParserFactory;
 
 import org.apache.xerces.impl.Constants;
 import org.eclipse.emf.ecore.resource.Resource;
@@ -52,6 +53,19 @@ public class ExtendedXMLPersistenceMappingLoadImpl extends XMLPersistenceMapping
 
 	public ExtendedXMLPersistenceMappingLoadImpl(XMLHelper helper) {
 		super(helper);
+	}
+
+	/*
+	 * The ExtendedErrorHandlerWrapper installed in load() only works with the org.apache.xerces parser. JAXP's
+	 * default lookup (SAXParserFactory.newInstance()) may return the JDK-internal com.sun.org.apache.xerces parser
+	 * instead, e.g. when EATXT is installed into a stock Eclipse IDE, which makes every EAXML load fail with a
+	 * ClassCastException. Always create the parser from org.apache.xerces explicitly.
+	 */
+	@Override
+	protected SAXParser makeParser() throws ParserConfigurationException, SAXException {
+		SAXParserFactory factory = new org.apache.xerces.jaxp.SAXParserFactoryImpl();
+		factory.setValidating(false);
+		return factory.newSAXParser();
 	}
 
 	// ==== The following are copied from org.eclipse.sphinx.emf.resource.ExtendedXMLLoadImpl
