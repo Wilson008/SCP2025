@@ -3,13 +3,240 @@
  */
 package org.bumble.eatxt.ui.outline;
 
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.WeakHashMap;
+
+import org.eclipse.emf.common.util.URI;
+import org.eclipse.emf.ecore.EObject;
+import org.eclipse.emf.ecore.EReference;
+import org.eclipse.emf.ecore.resource.Resource;
+import org.eclipse.emf.ecore.util.EcoreUtil;
+import org.eclipse.jface.preference.JFacePreferences;
+import org.eclipse.jface.resource.JFaceResources;
+import org.eclipse.jface.viewers.StyledString;
+import org.eclipse.jface.viewers.StyledString.Styler;
+import org.eclipse.swt.graphics.Image;
+import org.eclipse.swt.graphics.TextStyle;
+import org.eclipse.xtext.linking.ILinkingService;
+import org.eclipse.xtext.nodemodel.INode;
+import org.eclipse.xtext.nodemodel.util.NodeModelUtils;
+import org.eclipse.xtext.ui.editor.outline.IOutlineNode;
 import org.eclipse.xtext.ui.editor.outline.impl.DefaultOutlineTreeProvider;
+import org.eclipse.xtext.ui.editor.outline.impl.EObjectNode;
+import org.eclipse.xtext.util.ITextRegion;
+
+import com.google.inject.Inject;
 
 /**
- * Customization of the default outline structure.
- *
- * See https://www.eclipse.org/Xtext/documentation/310_eclipse_support.html#outline
+ * Outline of EAtxt files.
+ * <p>
+ * Two changes to the default Xtext outline (technical report arXiv:2312.10250, section 4.4,
+ * "Precise Outline"):
+ * <ol>
+ * <li><b>Deeper hierarchy.</b> Below a prototype the outline also shows the content of the
+ * prototype's type (ports, connectors, parts), and below each part again the content of its type,
+ * as EATOP's model explorer does. The default outline follows only containment and therefore
+ * stopped at every prototype. The rules are in {@link EatxtOutlineStructure}; the nodes are
+ * {@link EatxtInstanceNode}s, shown in italics, and created only when a node is expanded.</li>
+ * <li><b>More detail in the labels.</b> Every node shows its metaclass ({@code [DesignFunctionPrototype]})
+ * and every prototype the name of its type ({@code pFDA : FDAWithController}).</li>
+ * </ol>
+ * Types in other files are found as the editor finds them, see {@link #resolveType(EObject)}.
+ * Recursive types are expanded once per branch, and at most {@value #MAX_INSTANCE_NODES} instance
+ * nodes are created per outline tree. That bound matters for the Quick Outline (Ctrl+O), which
+ * creates the whole tree at once.
  */
 public class EatxtOutlineTreeProvider extends DefaultOutlineTreeProvider {
 
+	/** Upper bound for the instance nodes of one outline tree. */
+	public static final int MAX_INSTANCE_NODES = 5000;
+
+	private static final Styler TYPE_STYLER = new ColorFontStyler(JFacePreferences.DECORATIONS_COLOR, false);
+	private static final Styler METACLASS_STYLER = new ColorFontStyler(JFacePreferences.QUALIFIER_COLOR, false);
+	private static final Styler INSTANCE_STYLER = new ColorFontStyler(null, true);
+	private static final Styler INSTANCE_TYPE_STYLER = new ColorFontStyler(JFacePreferences.DECORATIONS_COLOR, true);
+	private static final Styler INSTANCE_METACLASS_STYLER = new ColorFontStyler(JFacePreferences.QUALIFIER_COLOR, true);
+
+	@Inject
+	private ILinkingService linkingService;
+
+	/** Instance nodes created so far, per outline root. */
+	private final Map<IOutlineNode, int[]> instanceNodeCounts = Collections.synchronizedMap(new WeakHashMap<>());
+
+	// ---------------------------------------------------------------- labels
+
+	/** Label of an element of the edited file. */
+	protected Object _text(EObject element) {
+		return decorate(super._text(element), element, false);
+	}
+
+	/**
+	 * Appends the type of a prototype and the metaclass to {@code base}; italic for instance
+	 * elements. {@code null} stays {@code null}, so unnamed elements are still left out as in the
+	 * default outline.
+	 */
+	protected Object decorate(Object base, EObject element, boolean instance) {
+		if (base == null) {
+			return null;
+		}
+		String name = base instanceof StyledString ? ((StyledString) base).getString() : base.toString();
+		StyledString result = instance ? new StyledString(name, INSTANCE_STYLER)
+				: base instanceof StyledString ? (StyledString) base : new StyledString(name);
+		EObject type = resolveType(element);
+		if (type != null) {
+			String typeName = labelProvider.getText(type);
+			if (typeName != null && !typeName.isEmpty()) {
+				result.append(" : " + typeName, instance ? INSTANCE_TYPE_STYLER : TYPE_STYLER);
+			}
+		}
+		result.append(" [" + element.eClass().getName() + "]", instance ? INSTANCE_METACLASS_STYLER : METACLASS_STYLER);
+		return result;
+	}
+
+	// ---------------------------------------------------------------- elements of the edited file
+
+	@Override
+	protected EObjectNode createEObjectNode(IOutlineNode parentNode, EObject modelElement, Image image, Object text,
+			boolean isLeaf) {
+		boolean leaf = isLeaf
+				&& !EatxtOutlineStructure.canExpandType(modelElement, EatxtOutlineStructure.enclosingUris(modelElement),
+						this::resolveType);
+		return super.createEObjectNode(parentNode, modelElement, image, text, leaf);
+	}
+
+	@Override
+	protected void _createChildren(IOutlineNode parentNode, EObject modelElement) {
+		super._createChildren(parentNode, modelElement);
+		Set<URI> enclosing = EatxtOutlineStructure.enclosingUris(modelElement);
+		if (parentNode instanceof EObjectNode
+				&& EatxtOutlineStructure.canExpandType(modelElement, enclosing, this::resolveType)) {
+			URI anchor = ((EObjectNode) parentNode).getEObjectURI();
+			createTypeContent(parentNode, modelElement, anchor, new int[0], enclosing, modelElement.eResource());
+		}
+	}
+
+	// ---------------------------------------------------------------- instance elements
+
+	protected void _createChildren(EatxtInstanceNode parentNode, EObject modelElement) {
+		URI anchor = parentNode.getAnchorUri();
+		int[] path = parentNode.getPath();
+		Set<URI> expanded = parentNode.getExpandedTypes();
+		Resource document = parentNode.getDocumentResource();
+		List<EObject> contents = modelElement.eContents();
+		for (int i = 0; i < contents.size(); i++) {
+			createInstanceNode(parentNode, contents.get(i), anchor, EatxtOutlineStructure.append(path, i), expanded,
+					document);
+		}
+		if (EatxtOutlineStructure.canExpandType(modelElement, expanded, this::resolveType)) {
+			createTypeContent(parentNode, modelElement, anchor, path, expanded, document);
+		}
+	}
+
+	/** Adds a node for each element of the type of {@code prototype}. */
+	protected void createTypeContent(IOutlineNode parentNode, EObject prototype, URI anchor, int[] path,
+			Set<URI> expanded, Resource document) {
+		EObject type = resolveType(prototype);
+		Set<URI> expandedBelow = new HashSet<>(expanded);
+		expandedBelow.add(EcoreUtil.getURI(type));
+		List<EObject> contents = type.eContents();
+		for (int i = 0; i < contents.size(); i++) {
+			createInstanceNode(parentNode, contents.get(i), anchor,
+					EatxtOutlineStructure.append(path, EatxtOutlineStructure.TYPE_STEP, i), expandedBelow, document);
+		}
+	}
+
+	protected void createInstanceNode(IOutlineNode parentNode, EObject element, URI anchor, int[] path,
+			Set<URI> expanded, Resource document) {
+		// super._text, not textDispatcher: the dispatcher would choose _text(EObject), which decorates already.
+		Object text = decorate(super._text(element), element, true);
+		boolean isLeaf = element.eContents().isEmpty()
+				&& !EatxtOutlineStructure.canExpandType(element, expanded, this::resolveType);
+		if (text == null && isLeaf) {
+			return;
+		}
+		if (!takeInstanceNodeBudget(parentNode)) {
+			return;
+		}
+		Image image = imageDispatcher.invoke(element);
+		EatxtInstanceNode node = new EatxtInstanceNode(element, parentNode, image, text, isLeaf, anchor, path,
+				expanded, this::resolveType);
+		ITextRegion region = document != null && element.eResource() == document
+				? locationInFileProvider.getSignificantTextRegion(element)
+				: parentNode.getSignificantTextRegion();
+		node.setShortTextRegion(region);
+	}
+
+	/**
+	 * The type of a prototype, or {@code null}.
+	 * <p>
+	 * Normally EMF resolves the {@code type} reference. That fails for prototypes in other files:
+	 * {@code EatxtScopeProvider} loads them into a resource set of its own as {@code EatxtResource}s,
+	 * which cannot resolve Xtext's lazy cross-reference proxies. For such a prototype the reference
+	 * is linked here as the editor links it: the {@link ILinkingService} looks the reference text up
+	 * in the scope of the EAtxt scope provider. The model is not changed.
+	 */
+	protected EObject resolveType(EObject element) {
+		EObject type = EatxtOutlineStructure.getType(element);
+		if (type != null || !EatxtOutlineStructure.isPrototype(element)) {
+			return type;
+		}
+		EReference reference = EatxtOutlineStructure.getTypeReference(element.eClass());
+		Object value = element.eGet(reference, false);
+		if (!(value instanceof EObject) || !((EObject) value).eIsProxy()) {
+			return null;
+		}
+		List<INode> nodes = NodeModelUtils.findNodesForFeature(element, reference);
+		if (nodes.size() != 1) {
+			return null;
+		}
+		try {
+			List<EObject> linked = linkingService.getLinkedObjects(element, reference, nodes.get(0));
+			if (linked.size() == 1 && !linked.get(0).eIsProxy()) {
+				return linked.get(0);
+			}
+		} catch (RuntimeException e) {
+			// The reference cannot be linked: the prototype is shown without the content of its type.
+		}
+		return null;
+	}
+
+	private boolean takeInstanceNodeBudget(IOutlineNode node) {
+		IOutlineNode root = node;
+		while (root.getParent() != null) {
+			root = root.getParent();
+		}
+		synchronized (instanceNodeCounts) {
+			int[] count = instanceNodeCounts.computeIfAbsent(root, r -> new int[1]);
+			if (count[0] >= MAX_INSTANCE_NODES) {
+				return false;
+			}
+			count[0]++;
+			return true;
+		}
+	}
+
+	/** Text color from the JFace color registry and, optionally, the italic variant of the default font. */
+	private static final class ColorFontStyler extends Styler {
+		private final String colorKey;
+		private final boolean italic;
+
+		ColorFontStyler(String colorKey, boolean italic) {
+			this.colorKey = colorKey;
+			this.italic = italic;
+		}
+
+		@Override
+		public void applyStyles(TextStyle textStyle) {
+			if (colorKey != null) {
+				textStyle.foreground = JFaceResources.getColorRegistry().get(colorKey);
+			}
+			if (italic) {
+				textStyle.font = JFaceResources.getFontRegistry().getItalic(JFaceResources.DEFAULT_FONT);
+			}
+		}
+	}
 }
