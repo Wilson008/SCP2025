@@ -28,7 +28,7 @@ import org.eclipse.xtext.util.concurrent.IUnitOfWork;
 /**
  * Serialises the eatxt file in the current editor as an EAXML file.
  * 
- * @author Jan-Philipp Steghöfer
+ * @author Jan-Philipp SteghÃ¶fer
  */
 public class SerialiseAsEaxmlHandler extends AbstractHandler {
 

@@ -41,7 +41,7 @@ import com.google.inject.Provider;
  * Handler that takes an EAXML file and converts it into EAtxt. Right now, only
  * writes out the resulting file to disk.
  * 
- * @author Jan-Philipp Steghöfer
+ * @author Jan-Philipp SteghÃ¶fer
  *
  */
 public class ImportFromEaxmlHandler extends AbstractHandler {

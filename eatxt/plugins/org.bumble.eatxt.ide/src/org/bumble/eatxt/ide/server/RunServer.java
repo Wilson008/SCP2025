@@ -25,7 +25,7 @@ import com.google.inject.Injector;
 /**
  * Launcher to run the Xtext Language Server for EAST-ADL stand-alone.
  * Based on: {@link https://github.com/itemis/xtext-languageserver-example/blob/master/org.xtext.example.mydsl.ide/src/org/xtext/example/mydsl/ide/RunServer.java}
- * @author Jan-Philipp Steghöfer
+ * @author Jan-Philipp SteghÃ¶fer
  *
  */
 public class RunServer {

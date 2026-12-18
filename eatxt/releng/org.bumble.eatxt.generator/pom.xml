@@ -160,10 +160,7 @@
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-compiler-plugin</artifactId>
 				<version>3.13.0</version>
-				<configuration>
-					<!-- EatxtMWE2MetaModelRegistrar.java is stored in ISO-8859-1 (author name). -->
-					<encoding>ISO-8859-1</encoding>
-				</configuration>
+				<!-- Sources are UTF-8, like the rest of the build (project.build.sourceEncoding). -->
 			</plugin>
 			<plugin>
 				<groupId>org.codehaus.mojo</groupId>
