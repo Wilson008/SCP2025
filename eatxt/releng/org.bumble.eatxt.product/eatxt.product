@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?pde version="3.5"?>
+<!--
+  Standalone EATXT: an Eclipse Platform with the EATXT editor and a Java 17 runtime (Eclipse JustJ).
+  Based on releng/org.bumble.eatxt.product of github.com/blended-modeling/eatxt (commit b2b6966).
+
+  id="org.eclipse.platform.ide" reuses the Eclipse Platform's own product definition (branding,
+  workbench application), so no extra branding plug-in is needed. The other plug-ins EATXT needs
+  (Xtext, EMF, Sphinx, ...) are added by Tycho from the plug-ins' dependencies.
+-->
+<product name="EATXT" uid="org.bumble.eatxt.product" id="org.eclipse.platform.ide"
+         application="org.eclipse.ui.ide.workbench" version="1.0.0.qualifier"
+         type="features" includeLaunchers="true" autoIncludeRequirements="true">
+
+   <configIni use="default">
+   </configIni>
+
+   <launcherArgs>
+      <vmArgs>-Xms256m -Xmx2g
+      </vmArgs>
+      <vmArgsMac>-XstartOnFirstThread -Dorg.eclipse.swt.internal.carbon.smallFonts
+      </vmArgsMac>
+   </launcherArgs>
+
+   <launcher name="eatxt">
+      <win useIco="false">
+         <bmp/>
+      </win>
+   </launcher>
+
+   <vm>
+   </vm>
+
+   <features>
+      <feature id="org.bumble.eatxt.feature" installMode="root"/>
+      <feature id="org.bumble.eatxt.examples.feature" installMode="root"/>
+      <feature id="org.eclipse.platform" installMode="root"/>
+      <feature id="org.eclipse.justj.openjdk.hotspot.jre.full" installMode="root"/>
+   </features>
+
+   <configurations>
+      <plugin id="org.apache.felix.scr" autoStart="true" startLevel="2" />
+      <plugin id="org.eclipse.core.runtime" autoStart="true" startLevel="0" />
+      <plugin id="org.eclipse.equinox.common" autoStart="true" startLevel="2" />
+      <plugin id="org.eclipse.equinox.event" autoStart="true" startLevel="2" />
+      <plugin id="org.eclipse.equinox.simpleconfigurator" autoStart="true" startLevel="1" />
+   </configurations>
+
+</product>

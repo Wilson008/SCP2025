@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Lets Tycho build the plug-ins and features from their MANIFEST.MF / feature.xml, without a
+     pom.xml in each of them ("pomless" build). -->
+<extensions>
+	<extension>
+		<groupId>org.eclipse.tycho</groupId>
+		<artifactId>tycho-build</artifactId>
+		<version>4.0.13</version>
+	</extension>
+</extensions>

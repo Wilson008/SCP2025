@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Update site for installing EATXT into an existing Eclipse (Help > Install New Software).
+     Besides the EATXT features it carries the Sphinx 0.11.2 features and the Xerces bundle that
+     the EAST-ADL metamodel needs, because the Eclipse release repositories do not provide them. -->
+<site>
+   <description name="EATXT Update Site">
+      EATXT: a textual editor for EAST-ADL 2.2.
+   </description>
+   <category-def name="org.bumble.eatxt" label="EATXT">
+      <description>EATXT editor and the EAST-ADL 2.2 metamodel</description>
+   </category-def>
+   <category-def name="org.bumble.eatxt.dependencies" label="EATXT dependencies (installed automatically)"/>
+
+   <feature id="org.bumble.eatxt.feature">
+      <category name="org.bumble.eatxt"/>
+   </feature>
+
+   <iu id="org.eclipse.sphinx.core.feature.group">
+      <category name="org.bumble.eatxt.dependencies"/>
+   </iu>
+   <iu id="org.eclipse.sphinx.emf.validation.feature.group">
+      <category name="org.bumble.eatxt.dependencies"/>
+   </iu>
+   <iu id="org.eclipse.sphinx.emf.serialization.feature.group">
+      <category name="org.bumble.eatxt.dependencies"/>
+   </iu>
+   <iu id="org.apache.xerces"/>
+</site>

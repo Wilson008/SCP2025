@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Based on features/org.eclipse.eatop.eastadl.feature of github.com/blended-modeling/eatxt
+     (commit b2b6966); plug-in list adapted to this repository. -->
+<feature
+      id="org.eclipse.eatop.eastadl.feature"
+      label="EAST-ADL 2.2 Metamodel (from Eclipse EATOP)"
+      version="1.0.0.qualifier"
+      provider-name="Eclipse EATOP / Artop contributors">
+
+   <description>
+      The EAST-ADL 2.2 metamodel and its EAXML (de)serialisation, taken from Eclipse EATOP
+      and Artop. Required by the EATXT editor.
+   </description>
+
+   <copyright>
+      Copyright (c) 2014 itemis, Continental AG and others.
+   </copyright>
+
+   <license url="https://www.eclipse.org/legal/epl-v10.html">
+      The plug-ins in this feature are made available under the terms of the Eclipse Public
+      License v1.0, which is available at https://www.eclipse.org/legal/epl-v10.html.
+      See the about.html file of each plug-in.
+   </license>
+
+   <plugin id="org.artop.eel.common" version="0.0.0"/>
+   <plugin id="org.eclipse.eatop.common" version="0.0.0"/>
+   <plugin id="org.eclipse.eatop.geastadl" version="0.0.0"/>
+   <plugin id="org.eclipse.eatop.geastadl.edit" version="0.0.0"/>
+   <plugin id="org.eclipse.eatop.eastadl22" version="0.0.0"/>
+   <plugin id="org.eclipse.eatop.serialization" version="0.0.0"/>
+
+</feature>

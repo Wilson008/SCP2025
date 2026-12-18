@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Headless build of EATXT.
+
+    cd eatxt
+    mvn clean verify
+
+  Needs a JDK 17 and Maven 3.9 or newer. Produces:
+    releng/org.bumble.eatxt.p2/target/org.bumble.eatxt.p2-*.zip         update site
+    releng/org.bumble.eatxt.product/target/products/eatxt-*.zip|tar.gz  ready-to-run packages
+
+  The Xtext code (src-gen, xtend-gen) is generated during the build by
+  releng/org.bumble.eatxt.generator; running GenerateEatxt.mwe2 by hand is not needed.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+
+	<groupId>org.bumble.eatxt</groupId>
+	<artifactId>org.bumble.eatxt.parent</artifactId>
+	<version>1.0.0-SNAPSHOT</version>
+	<packaging>pom</packaging>
+	<name>EATXT</name>
+
+	<properties>
+		<tycho.version>4.0.13</tycho.version>
+		<!-- Must match the Xtext version of the target platform (Eclipse 2021-03). -->
+		<xtext.version>2.25.0</xtext.version>
+		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+		<eatxt.root>${maven.multiModuleProjectDirectory}</eatxt.root>
+	</properties>
+
+	<modules>
+		<!-- Runs GenerateEatxt.mwe2; must come before the plug-ins. -->
+		<module>releng/org.bumble.eatxt.generator</module>
+
+		<module>plugins/org.artop.eel.common</module>
+		<module>plugins/org.eclipse.eatop.common</module>
+		<module>plugins/org.eclipse.eatop.geastadl</module>
+		<module>plugins/org.eclipse.eatop.geastadl.edit</module>
+		<module>plugins/org.eclipse.eatop.serialization</module>
+		<module>plugins/org.eclipse.eatop.eastadl22</module>
+		<module>plugins/org.bumble.eatxt.common</module>
+		<module>plugins/org.bumble.eatxt</module>
+		<module>plugins/org.bumble.eatxt.ide</module>
+		<module>plugins/org.bumble.eatxt.ui</module>
+
+		<module>features/org.eclipse.eatop.eastadl.feature</module>
+		<module>features/org.bumble.eatxt.feature</module>
+		<module>features/org.bumble.eatxt.examples.feature</module>
+
+		<module>releng/org.bumble.eatxt.p2</module>
+		<module>releng/org.bumble.eatxt.product</module>
+	</modules>
+
+	<build>
+		<pluginManagement>
+			<plugins>
+				<plugin>
+					<groupId>org.eclipse.xtend</groupId>
+					<artifactId>xtend-maven-plugin</artifactId>
+					<version>${xtext.version}</version>
+				</plugin>
+			</plugins>
+		</pluginManagement>
+		<plugins>
+			<plugin>
+				<groupId>org.eclipse.tycho</groupId>
+				<artifactId>tycho-maven-plugin</artifactId>
+				<version>${tycho.version}</version>
+				<extensions>true</extensions>
+			</plugin>
+			<plugin>
+				<groupId>org.eclipse.tycho</groupId>
+				<artifactId>target-platform-configuration</artifactId>
+				<version>${tycho.version}</version>
+				<configuration>
+					<target>
+						<file>${eatxt.root}/releng/org.bumble.eatxt.target/org.bumble.eatxt.target.target</file>
+					</target>
+					<environments>
+						<environment>
+							<os>win32</os>
+							<ws>win32</ws>
+							<arch>x86_64</arch>
+						</environment>
+						<environment>
+							<os>linux</os>
+							<ws>gtk</ws>
+							<arch>x86_64</arch>
+						</environment>
+						<environment>
+							<os>macosx</os>
+							<ws>cocoa</ws>
+							<arch>x86_64</arch>
+						</environment>
+					</environments>
+				</configuration>
+			</plugin>
+			<plugin>
+				<!-- Compiles the .xtend files of a plug-in into its xtend-gen folder (no-op elsewhere). -->
+				<groupId>org.eclipse.xtend</groupId>
+				<artifactId>xtend-maven-plugin</artifactId>
+				<executions>
+					<execution>
+						<goals>
+							<goal>compile</goal>
+						</goals>
+						<configuration>
+							<outputDirectory>${project.basedir}/xtend-gen</outputDirectory>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
+		</plugins>
+	</build>
+</project>

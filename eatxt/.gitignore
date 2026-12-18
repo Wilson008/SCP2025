@@ -34,3 +34,6 @@ hs_err_pid*
 !**/src-gen/.gitkeep
 **/xtend-gen/*
 !**/xtend-gen/.gitkeep
+
+# Temporary files of the pomless Tycho build (mvn verify)
+**/.polyglot.*
