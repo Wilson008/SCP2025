@@ -19,6 +19,7 @@ and 62 warnings.
 | Models that violate mandatory multiplicities | **Cannot be converted to EATXT** (by design of the grammar); see F1 |
 | Defects found in the existing conversion handlers | F2 (a failed import left an empty file, with no message) and F3 (a second export from the same editor wrote an empty file): **both fixed and re-tested** |
 | Defect found in the restored EAXML writer | F4 (unset optional attributes were written with their default value, or as `xsi:nil`): **fixed**; regression tests in [`regression/`](regression/README.md) |
+| Empty EAXML elements (`<CATEGORY></CATEGORY>`, …) | **Not kept** by EAXML → EATXT → EAXML. Observation O1: a normalisation of empty strings to "not set", not classified as a defect; unchanged |
 | Defect in *Convert to EAXML…* | F5: it exported the active editor's model, not the file that was right-clicked: **fixed and re-tested** |
 
 ## Method
@@ -218,6 +219,61 @@ Re-test (rebuilt Windows package):
 | Right-click `example.eatxt` while its own editor is open | exported | exported, unchanged (same bytes) |
 
 Exporting unsaved editor changes was not re-tested; that path is the same code as before.
+
+## Observations (not defects)
+
+These are behaviours that change the representation of a model but are not classified as defects.
+The implementation was deliberately left unchanged.
+
+**O1: empty EAXML elements disappear in EAXML → EATXT → EAXML.** This was found in a manual test
+with `example.eaxml`. Its empty elements `<CATEGORY></CATEGORY>` (5), `<NAME></NAME>` (5),
+`<TEXT></TEXT>` (2), `<MAX></MAX>` and `<MIN></MIN>` were missing from the round-tripped file.
+`compare_eaxml.py` rates the two files **EQUIVALENT**: elements 5/5, attributes 13/13, references
+3/3, UUIDs 5/5 and order 5/5 all match. The only other change is the added XML declaration. A second
+cycle is byte-identical in both formats, so the result is stable.
+
+*Can the EMF model tell "empty" from "not set"?* Yes. `category`, `name`, `text`, `uri`, `max` and
+`min` are all optional, `unsettable` attributes of type `java.lang.String` (`Identifier`, `String`
+and `Numerical` are all String data types). A headless probe against the package's own jars showed
+this:
+
+| Stage | Result |
+|---|---|
+| EAXML reader on `<CATEGORY></CATEGORY>` | `category = ""`, `eIsSet = true`. An absent element gives `null`, `eIsSet = false` |
+| EAXML writer (EAXML → EAXML, without EATXT) | `""` is written as `<CATEGORY></CATEGORY>`; unset is not written. The distinction survives |
+| EATXT serializer | `""` is not written for any of the six attributes; the output equals that of the unset model |
+
+The information is therefore lost in the **EAXML → EATXT** step. After the round trip, the attribute
+is unset (`null`) instead of `""`.
+
+*Cause.* Two properties of EATXT itself, both present in the original 2025 sources:
+
+1. `EatxtTransientValueService` treats an attribute whose value is `""` as transient, exactly like
+   `null`, so the serializer skips it. This is a deliberate rule in that class.
+2. The grammar cannot express most empty values anyway:
+   * `category` and `name` are `Identifier`, which is the `ID` terminal.
+   * `max` and `min` are `Numerical`, a set of number terminals.
+   * Neither terminal matches an empty string.
+   * Only `text` and `uri`, which use `STRING`, could be written as `text "";`.
+
+Before the F4 fix, the writer wrote such attributes as `<CATEGORY xsi:nil="true"/>` (null). That is
+a different representation, but the empty string was lost then too. F4 did not cause O1.
+
+*Implications.*
+
+* **EAST-ADL content.** Nothing is lost: an empty `category`, `name`, `text` or `uri` carries no
+  information. An empty `MAX`/`MIN` is not a valid `Numerical` value at all, so it is arguably
+  better dropped.
+* **EMF level.** The models are not identical. `eIsSet` changes from `true` to `false`, and the
+  getter returns `null` instead of `""`. A consumer that treats `""` and `null` differently, uses
+  `eIsSet`, or compares the XML text will see a difference. Code that calls methods on the value
+  without a null check could fail.
+* **Classification.** O1 is classified as serialisation normalisation, not a defect.
+  `compare_eaxml.py` likewise counts these as "empty leaves", not as semantic differences.
+* **If it ever needs changing,** these are the options (none is implemented):
+  * `text` and `uri` could keep `""` by narrowing the rule in `EatxtTransientValueService`.
+  * `category`, `name`, `max` and `min` would need grammar changes, for example accepting `STRING`
+    as well.
 
 ## Reproducing
 
