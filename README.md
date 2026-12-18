@@ -140,8 +140,9 @@ You do **not** need to install Sphinx, LSP4J, EMF or any other library yourself.
 * `eatxt/plugins/org.bumble.eatxt`: the grammar (`Eatxt.xtext`), the MWE2 workflow, and
   customised scoping, naming and value conversion
 * `eatxt/plugins/org.bumble.eatxt.ide`, `….ui`, `….common`: generic IDE support and language
-  server, the Eclipse editor UI with the EAXML conversion commands, and the shared resource
-  implementation
+  server, the Eclipse editor UI with the EAXML conversion commands and the outline (which expands
+  prototypes into the content of their types, see [`docs/outline/README.md`](docs/outline/README.md)),
+  and the shared resource implementation
 * `eatxt/plugins/org.eclipse.eatop.*`, `org.artop.eel.common`: the EAST-ADL 2.2 metamodel and
   supporting libraries (from Eclipse EATOP / Artop)
 * `eatxt/pom.xml`, `eatxt/.mvn`, `eatxt/features`, `eatxt/releng/org.bumble.eatxt.{generator,p2,product}`:

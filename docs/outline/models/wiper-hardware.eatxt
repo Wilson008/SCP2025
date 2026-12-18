@@ -1,0 +1,19 @@
+EAPackage HWDesignPkg {
+	HardwareComponentType WiperECU {
+		IOHardwarePin WiperOut {
+			direction out;
+		}
+	}
+
+	HardwareComponentType WiperSubsystemHDA {
+		HardwareComponentPrototype pECU {
+			type "HWDesignPkg.WiperECU";
+		}
+	}
+
+	HardwareComponentType VehicleHDA {
+		HardwareComponentPrototype pWiperSubsystem {
+			type "HWDesignPkg.WiperSubsystemHDA";
+		}
+	}
+}
