@@ -459,6 +459,19 @@ public class ExtendedXMLPersistenceMappingSaveImpl extends XMLPersistenceMapping
 		}
 	}
 
+	/**
+	 * Tells whether <code>f</code> is an optional, single-valued attribute that is not set on <code>o</code>.
+	 * <p>
+	 * The loops in {@link #saveFeatures(EObject, SerializationType, boolean)} register every feature for the element
+	 * pass before they ask {@link #shouldSaveFeature(EObject, EStructuralFeature)}, unlike EMF's XMLSaveImpl. Without
+	 * this check an unset attribute was written with its default value (e.g. &lt;IS-ELEMENTARY&gt;false&lt;/IS-ELEMENTARY&gt;),
+	 * so a model that omits an optional attribute gained it on export. An attribute that was set explicitly, even to
+	 * its default value, is still written; so is a mandatory attribute, to keep the document schema-valid.
+	 */
+	protected boolean isUnsetOptionalSingleAttribute(EObject o, EStructuralFeature f) {
+		return f instanceof EAttribute && !f.isMany() && f.getLowerBound() == 0 && !o.eIsSet(f);
+	}
+
 	@Override
 	protected boolean saveFeatures(EObject o, SerializationType serializationType, boolean suppressClosingElement) {
 		EClass eClass = o.eClass();
@@ -488,6 +501,9 @@ public class ExtendedXMLPersistenceMappingSaveImpl extends XMLPersistenceMapping
 		if (SerializationType.elementsOnly == serializationType) {
 			LOOP:
 			for (int i = 0; i < features.length; i++) {
+				if (isUnsetOptionalSingleAttribute(o, features[i])) {
+					continue LOOP; // not set: write nothing, as EMF does
+				}
 
 				if (elementFeatures == null) {
 					elementFeatures = new int[features.length];
@@ -634,6 +650,9 @@ public class ExtendedXMLPersistenceMappingSaveImpl extends XMLPersistenceMapping
 
 			LOOP:
 			for (int i = 0; i < features.length; i++) {
+				if (isUnsetOptionalSingleAttribute(o, features[i])) {
+					continue LOOP; // not set: write nothing, as EMF does
+				}
 				// store body of comment - BUG FIXED
 				if (elementFeatures == null) {
 					elementFeatures = new int[features.length];

@@ -1,0 +1,28 @@
+EAPackage Types {
+	EANumerical Integer_uint8
+}
+
+EAPackage Functions {
+	DesignFunctionType Omitted {
+		FunctionFlowPort p {
+			direction in;
+			type "Types.Integer_uint8";
+		}
+	}
+
+	DesignFunctionType ExplicitFalse {
+		isElementary false;
+		FunctionFlowPort p {
+			direction in;
+			type "Types.Integer_uint8";
+		}
+	}
+
+	DesignFunctionType ExplicitTrue {
+		isElementary true;
+		FunctionFlowPort p {
+			direction out;
+			type "Types.Integer_uint8";
+		}
+	}
+}
