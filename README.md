@@ -50,6 +50,9 @@ cd eatxt
 mvn clean verify
 ```
 
+No extra settings are needed. `eatxt/.mvn/jvm.config` gives Maven's own JVM the
+`--add-opens java.base/java.lang=ALL-UNNAMED` that `xtend-maven-plugin` 2.25 needs on Java 17.
+
 This generates the Xtext code (no MWE2 run in an IDE needed), compiles all plug-ins and writes
 the update site to `eatxt/releng/org.bumble.eatxt.p2/target/` and the three packages to
 `eatxt/releng/org.bumble.eatxt.product/target/products/`. The first run downloads about 1.5 GB

@@ -243,8 +243,15 @@ generation**.
 ### 6.1 Changes
 
 * **Headless build** (Maven 3.9 + Tycho 4.0.13, pomless). `cd eatxt; mvn clean verify` builds
-  everything. The files are `eatxt/.mvn/extensions.xml`, `eatxt/pom.xml`, and `features/` and
-  `releng/org.bumble.eatxt.{generator,p2,product}`.
+  everything. The files are `eatxt/.mvn/extensions.xml`, `eatxt/.mvn/jvm.config`, `eatxt/pom.xml`,
+  and `features/` and `releng/org.bumble.eatxt.{generator,p2,product}`.
+  * `jvm.config` passes `--add-opens java.base/java.lang=ALL-UNNAMED` to Maven's own JVM.
+    `xtend-maven-plugin` 2.25 brings Guice 3.0, which defines classes by reflection, and Java 17
+    blocks that without the flag (`InaccessibleObjectException` in `ClassLoader.defineClass`).
+  * Maven's Unix launcher adds the flag by itself only under Git Bash on Windows (MNG-8169). The
+    first local builds ran there and passed. The first CI run on Linux showed the failure, which
+    also hits builds from cmd or PowerShell. `jvm.config` makes the build independent of the
+    launcher.
   * The feature, category and product layout follows the upstream build in
     [blended-modeling/eatxt](https://github.com/blended-modeling/eatxt) (commit `b2b6966`).
     That build was adapted to this repository's plug-in set, to Tycho 4 and to the restored
@@ -279,7 +286,8 @@ generation**.
 ### 6.2 Verification
 
 Build: `mvn -B -ntp clean verify` with JDK 17.0.x and Maven 3.9.11 on Windows 11: **BUILD
-SUCCESS** (3.5 to 4.5 min with a warm Maven/p2 cache).
+SUCCESS** (3.5 to 4.5 min with a warm Maven/p2 cache). It passes from Git Bash and, since
+`jvm.config` was added, also from PowerShell (`mvn.cmd`), which fails without it.
 
 | ID | Environment | Steps | Result |
 |---|---|---|---|
