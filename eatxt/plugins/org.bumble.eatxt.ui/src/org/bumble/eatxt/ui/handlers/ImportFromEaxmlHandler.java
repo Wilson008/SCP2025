@@ -1,7 +1,9 @@
 package org.bumble.eatxt.ui.handlers;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 
 import org.bumble.eatxt.common.resource.EatxtResource;
 import org.bumble.eatxt.common.resource.EatxtResourceFactory;
@@ -104,10 +106,14 @@ public class ImportFromEaxmlHandler extends AbstractHandler {
 					// We add the top-level object from the EMF model to the resource
 					xtextResource.getContents().add(EcoreUtil.copy(topLevelObject));
 
-					// And calling save() will now write out the eatxt file
+					// Serialise into memory first: if the model cannot be expressed in EAtxt (e.g. a
+					// mandatory reference is missing), the serialiser throws a RuntimeException, and
+					// no empty or partial file must be left behind.
 					try {
-						xtextResource.save(null);
-						
+						ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+						xtextResource.save(buffer, null);
+						Files.write(new File(saveUri.toFileString()).toPath(), buffer.toByteArray());
+
 						@SuppressWarnings("deprecation")
 						IFile[] files = ResourcesPlugin.getWorkspace().getRoot().findFilesForLocation(new Path(saveUri.toFileString()));
 						try {
@@ -119,10 +125,10 @@ public class ImportFromEaxmlHandler extends AbstractHandler {
 									"The EAtxt file was saved, but the workspace could not be refreshed: "
 											+ e.getMessage());
 						}
-					} catch (IOException e) {
+					} catch (IOException | RuntimeException e) {
 						e.printStackTrace();
 						MessageDialog.openError(activeShell, "Error saving EAtxt file",
-								"The EAtxt file could not be saved: " + e.getMessage());
+								"The EAtxt file could not be saved, and no file was written:\n\n" + e.getMessage());
 					}
 				}
 			}

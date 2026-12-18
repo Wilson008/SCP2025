@@ -218,15 +218,17 @@ defect that the configuration fixes cannot address:
   formats reach a **byte-identical** fixed point. Method, results and tools are in
   [`roundtrip/README.md`](roundtrip/README.md).
 
-### 5.3 Remaining findings (not fixed here)
+### 5.3 Further findings
 
 * **F1:** *Convert to EAtxt* refuses models that lack a feature the EAST-ADL metamodel declares
   mandatory (e.g. `FunctionFlowPort.type`). The grammar requires these features. Two of the
   upstream example models have such gaps; `roundtrip/check_mandatory.py` lists them.
-* **F2:** when that happens, the handler leaves an empty `.eatxt` file behind and shows no error.
-  It catches `IOException` only; the error is a `RuntimeException`.
-* **F3:** a second *Convert to EAXML* from the same open editor writes an empty `.eaxml`. The first
-  export moves the model out of the editor's resource (`addAll` without copying).
+* **F2 (fixed):** when that happened, the handler left an empty `.eatxt` file behind and showed no
+  error. It caught `IOException` only; the error is a `RuntimeException`.
+* **F3 (fixed):** a second *Convert to EAXML* from the same open editor wrote an empty `.eaxml`.
+  The first export moved the model out of the editor's resource (`addAll` without copying).
 
-F2 and F3 are defects in the existing `org.bumble.eatxt.ui` handlers. They are independent of the
-restored plug-in.
+F2 and F3 were defects in the existing `org.bumble.eatxt.ui` handlers, independent of the restored
+plug-in. Both handlers now export a copy, serialise into memory, write the file only on success, and
+report failures in a dialog. The re-test is in [`roundtrip/README.md`](roundtrip/README.md).
+F1 is unchanged: it is a property of the grammar.

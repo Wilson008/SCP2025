@@ -16,7 +16,7 @@ and 62 warnings.
 | Round-trip preserves structure, attributes, cross-references, UUIDs, order | **Yes**, for all three conforming test models (details below) |
 | Round-trip is stable | **Yes**: after one cycle, both formats reach a byte-identical fixed point |
 | Models that violate mandatory multiplicities | **Cannot be converted to EATXT** (by design of the grammar); see F1 |
-| Defects found in the existing conversion handlers | F2 (a failed import leaves an empty file, with no message), F3 (a second export from the same editor writes an empty file, with no message) |
+| Defects found in the existing conversion handlers | F2 (a failed import left an empty file, with no message) and F3 (a second export from the same editor wrote an empty file): **both fixed and re-tested** |
 
 ## Method
 
@@ -118,21 +118,37 @@ that EATXT accepts only valid models. Run `check_mandatory.py` first to see ever
 (The upstream examples `BasicWW_*.eaxml` without `_2.2` use the older EAST-ADL 2.1.12 namespace and
 were not tested.)
 
-**F2: a failed *Convert to EAtxt* leaves an empty file and shows no error.** When
+**F2 (fixed): a failed *Convert to EAtxt* left an empty file and showed no error.** When
 serialisation fails (F1), `ImportFromEaxmlHandler` has already created the target file. It leaves a
 0-byte `.eatxt` behind and only logs the exception; the user sees nothing. Cause: `xtextResource.save()`
 throws a `RuntimeException`, but the handler catches only `IOException`.
 
-**F3: exporting twice from the same open editor writes an empty `.eaxml`.**
+**F3 (fixed): exporting twice from the same open editor wrote an empty `.eaxml`.**
 `SerialiseAsEaxmlHandler` calls `xmlResource.getContents().addAll(resource.getContents())`. That
 *moves* the model out of the editor's resource, inside what is meant to be a read-only unit of
 work. A second *Convert to EAXML* from the still-open editor (no edit in between) writes a 0-byte
 file, with no message or log entry. Reproduced with T3r: the first export was 72,975 bytes, the
-second 0. Closing and reopening the editor avoids it. The likely fix is to add
-`EcoreUtil.copyAll(resource.getContents())` instead of the original objects.
+second 0.
 
-F2 and F3 are in the existing UI code of `org.bumble.eatxt.ui`, not in the restored plug-in. They
-are documented here and not fixed in this change.
+F2 and F3 were in the existing UI code of `org.bumble.eatxt.ui`, not in the restored plug-in. They
+were fixed in a separate commit:
+
+* Both handlers now serialise into memory and write the file only when serialisation has succeeded.
+  A failure therefore can no longer leave an empty or truncated file behind, and an existing target
+  file stays as it was.
+* `ImportFromEaxmlHandler` also catches `RuntimeException` and shows the serialiser's message in an
+  error dialog.
+* `SerialiseAsEaxmlHandler` exports `EcoreUtil.copyAll(...)` of the editor's contents, so the
+  editor keeps its model.
+
+Re-test (V4 workspace, rebuilt with 0 errors):
+
+| Case | Before | After |
+|---|---|---|
+| *Convert to EAtxt* on the non-conforming T4, new target name | 0-byte file, no message | no file created; error dialog with the reason ([screenshot](f2-fixed-error-dialog.jpg)) |
+| Same, target is an existing `.eatxt` | (would be truncated to 0 bytes) | file unchanged (same SHA-256); error dialog |
+| *Convert to EAXML* twice from the same open T3r editor | 72,975 B, then 0 B | 72,975 B twice, byte-identical, and identical to the output of the old handler |
+| *Convert to EAtxt* on T2 (regression) | — | byte-identical to the output of the old handler |
 
 ## Reproducing
 

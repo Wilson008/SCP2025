@@ -1,5 +1,9 @@
 package org.bumble.eatxt.ui.handlers;
 
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.nio.file.Files;
+
 import org.eclipse.core.commands.AbstractHandler;
 import org.eclipse.core.commands.ExecutionEvent;
 import org.eclipse.core.commands.ExecutionException;
@@ -53,9 +57,14 @@ public class SerialiseAsEaxmlHandler extends AbstractHandler {
 							resourceSet.getResourceFactoryRegistry().getExtensionToFactoryMap().put(Resource.Factory.Registry.DEFAULT_EXTENSION, new Eastadl22ResourceFactoryImpl());
 							// We are now getting an instance of Eastadl22ResourceImpl here
 							XMLResource xmlResource = (XMLResource) resourceSet.createResource(uri);
-							xmlResource.getContents().addAll(resource.getContents());
-							// And calling save() will use the custom serialisation code.
-							xmlResource.save(null);
+							// Add a copy: adding the editor's own objects would move them out of the
+							// editor's resource, and a second export would then write an empty file.
+							xmlResource.getContents().addAll(EcoreUtil.copyAll(resource.getContents()));
+							// Calling save() will use the custom serialisation code. Serialise into memory
+							// first so that a failure does not leave an empty or partial file behind.
+							ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+							xmlResource.save(buffer, null);
+							Files.write(new File(result).toPath(), buffer.toByteArray());
 						}
 					}
 				});

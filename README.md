@@ -61,13 +61,11 @@ You do **not** need to install Sphinx, LSP4J, EMF or any other library yourself.
    the two formats.
 
 > **EAXML conversion notes.** The conversion preserves structure, attributes, cross-references and
-> UUIDs in both directions (see [`docs/roundtrip/README.md`](docs/roundtrip/README.md)). Three known
+> UUIDs in both directions (see [`docs/roundtrip/README.md`](docs/roundtrip/README.md)). Two known
 > limitations:
 > * *Convert to EAtxt* only accepts models that set every mandatory feature of the EAST-ADL
->   metamodel. Otherwise it fails, writes an **empty** `.eatxt` and reports the error only in the
->   *Error Log*. `docs/roundtrip/check_mandatory.py` lists the gaps beforehand.
-> * Run *Convert to EAXML* only once per opening of an editor. Running it again writes an empty
->   file; close and reopen the `.eatxt` file first.
+>   metamodel. Otherwise it shows an error naming the first missing feature and writes no file.
+>   `docs/roundtrip/check_mandatory.py` lists all gaps beforehand.
 > * Cross-references are resolved against **all** `.eatxt`/`.eaxml` files in the workspace. Do not
 >   keep two copies of the same model in one workspace, or you will get duplicate names.
 
