@@ -15,8 +15,11 @@ and 62 warnings.
 | Importing a project that contains `.eaxml` | **Works**. Before: "'Building' has encountered a problem" |
 | Round-trip preserves structure, attributes, cross-references, UUIDs, order | **Yes**, for all three conforming test models (details below) |
 | Round-trip is stable | **Yes**: after one cycle, both formats reach a byte-identical fixed point |
+| Optional attributes that were omitted stay omitted | **Yes, since the F4 fix**. Before it, EATXT → EAXML → EATXT added `isElementary false;` to every `DesignFunctionType`. Explicitly written values, including the default (`isElementary false;`), are kept |
 | Models that violate mandatory multiplicities | **Cannot be converted to EATXT** (by design of the grammar); see F1 |
 | Defects found in the existing conversion handlers | F2 (a failed import left an empty file, with no message) and F3 (a second export from the same editor wrote an empty file): **both fixed and re-tested** |
+| Defect found in the restored EAXML writer | F4 (unset optional attributes were written with their default value, or as `xsi:nil`): **fixed**; regression tests in [`regression/`](regression/README.md) |
+| Known limitation of *Convert to EAXML…* | F5: it exports the active editor's model, not the file that was right-clicked. **Not fixed** |
 
 ## Method
 
@@ -64,7 +67,7 @@ upstream models are not copied into this repository; the script regenerates T3r 
 | Step | Output | Result |
 |---|---|---|
 | 1. *Convert to EAXML* on `example.eatxt` | [`T1_step1.eaxml`](results/T1_step1.eaxml) | All 6 cross-references written as typed EAXML references (`TYPE-TREF TYPE="EA-NUMERICAL"`, `FUNCTION-PORT-REF TYPE="FUNCTION-FLOW-PORT"`, …) |
-| 2. *Convert to EAtxt* on step 1 | [`T1_step2.eatxt`](results/T1_step2.eatxt) | Opens with 0 problems; all references resolve. Differs from the original text only in formatting and in an explicit `isElementary false;` (the attribute's default value) on the 3 `DesignFunctionType`s |
+| 2. *Convert to EAtxt* on step 1 | [`T1_step2.eatxt`](results/T1_step2.eatxt) | Opens with 0 problems; all references resolve. Differs from the original text in formatting and in an added `isElementary false;` on the 3 `DesignFunctionType`s. That addition was bug **F4**, since fixed: the step-1 file contains `<IS-ELEMENTARY>false` although `example.eatxt` does not set `isElementary`. With the fix, this step differs from the original in formatting only |
 | 3. *Convert to EAXML* on step 2 | [`T1_step3.eaxml`](results/T1_step3.eaxml) | **Byte-identical to step 1** |
 
 ### T2: EAXML → EATXT → EAXML
@@ -72,7 +75,7 @@ upstream models are not copied into this repository; the script regenerates T3r 
 | Step | Output | Result |
 |---|---|---|
 | 1. *Convert to EAtxt* on `example.eaxml` | [`T2_step1.eatxt`](results/T2_step1.eatxt) | All 5 UUIDs, 13 attribute values (floats, integers, `symbol ms`) and 3 references present; opens with 0 problems |
-| 2. *Convert to EAXML* on step 1 | [`T2_step2.eaxml`](results/T2_step2.eaxml) | `compare_eaxml.py`: **EQUIVALENT**. Elements 5/5, attributes 13/13, references 3/3, UUIDs 5/5, order 5/5. The only representational difference is an added empty `<URI xsi:nil="true"/>` on 2 elements |
+| 2. *Convert to EAXML* on step 1 | [`T2_step2.eaxml`](results/T2_step2.eaxml) | `compare_eaxml.py`: **EQUIVALENT**. Elements 5/5, attributes 13/13, references 3/3, UUIDs 5/5, order 5/5. The only representational difference is an added empty `<URI xsi:nil="true"/>` on 2 elements (no longer written since the F4 fix) |
 
 ### T3r: large model, EAXML → EATXT → EAXML → EATXT
 
@@ -83,7 +86,7 @@ upstream models are not copied into this repository; the script regenerates T3r 
 | 3. *Convert to EAtxt* on step 2 | **Byte-identical to step 1** |
 
 Representation-only differences in step 2: 15 `UUID=""` attributes are dropped, a few empty
-leaves are written as `xsi:nil`, and in 2 `DesignFunctionType`s the `<PORTS>` container is now
+leaves are written as `xsi:nil` (no longer since the F4 fix), and in 2 `DesignFunctionType`s the `<PORTS>` container is now
 written after `<CONNECTORS>`. The EATOP serializer always writes features in metamodel order; the
 order of elements within each feature is unchanged.
 
@@ -149,6 +152,56 @@ Re-test (V4 workspace, rebuilt with 0 errors):
 | Same, target is an existing `.eatxt` | (would be truncated to 0 bytes) | file unchanged (same SHA-256); error dialog |
 | *Convert to EAXML* twice from the same open T3r editor | 72,975 B, then 0 B | 72,975 B twice, byte-identical, and identical to the output of the old handler |
 | *Convert to EAtxt* on T2 (regression) | — | byte-identical to the output of the old handler |
+
+**F4 (fixed): the EAXML writer wrote attributes that were never set.** This was found in a manual
+test of the Windows package: EATXT → EAXML → EATXT added `isElementary false;` to every
+`DesignFunctionType`. The import side was correct. The Xtext serializer writes only attributes that
+are set (`eIsSet`), and the value was set by the EAXML *reader*, because the EAXML file contained
+`<IS-ELEMENTARY>false</IS-ELEMENTARY>`. Probes showed that the attribute was still unset in the
+model handed to the writer, so the writer created the element.
+
+Cause: in `ExtendedXMLPersistenceMappingSaveImpl.saveFeatures`, both feature loops register every
+feature for element output *before* asking `shouldSaveFeature`. EMF's own `XMLSaveImpl` checks
+first. The registration had been moved up deliberately (comment "BUG FIXED"). As a result, every
+unset single-valued attribute was written: as its default value if it had one (`IS-ELEMENTARY`,
+`ACTUAL-BINDING-TIME`, …), and as an empty `xsi:nil` element otherwise (`CATEGORY`, `NAME`, `URI`,
+…).
+
+Fix (in the restored plug-in, kept narrow): the loops now skip an attribute that is single-valued,
+optional (lower bound 0) and not set, as EMF does. References, containments, multi-valued features
+and comments go through the old path unchanged. Mandatory attributes are still always written. The
+only one with a default is `EventFunction.eventKind`, which the grammar also requires.
+
+Explicitly written defaults are kept, because all 17 optional single-valued attributes of
+`eastadl22.ecore` that have a non-null default are `unsettable`, so EMF can tell "set to the default"
+from "not set". The 17 attributes are `ArrayDatatype.maxLength`/`minLength`,
+`ElectricalComponent.isActive`, `Feature.actualBindingTime`/`requiredBindingTime`,
+`VariableElement.actualBindingTime`/`requiredBindingTime`, `FeatureLink.isBidirectional`,
+`FunctionType.isElementary`, `HardwarePin.direction`/`isGround`, `HardwarePort.isShield`,
+`IOHardwarePin.kind`, `LogicalPortConnector.busSpeed`/`kind`, `Node.executionRate` and
+`RangeableValueType.significantDigits`. `isElementary false;` therefore survives EATXT → EAXML → EATXT,
+and an omitted `isElementary` stays omitted.
+
+Effect on the test models (headless writer, before → after; the in-memory models are identical, and
+the fix only removes lines):
+
+| Model | `xsi:nil` | `*-BINDING-TIME` | `IS-ELEMENTARY` | `EVENT-KIND` (mandatory) |
+|---|---|---|---|---|
+| T1 `example.eatxt` (GUI export) | 28 → 0 | — | 3 → 0 (none in the source) | — |
+| T2 `example.eaxml` | 2 → 0 | — | — | — |
+| T3r | 5 → 0 | — | — | — |
+| T4 `FMU_BBW_4Wheel` (31 explicit in input) | 20 → 0 | 3 → 0 (0 in input) | 31 → 31 | 8 → 8 |
+
+Tests: [`regression/README.md`](regression/README.md) (script `run-regression.ps1` and GUI steps
+G1–G4). The `results/` files above predate the fix and still show the extra lines.
+
+**F5 (not fixed): *Convert to EAXML…* exports the active editor, not the selected file.** The
+command is offered in the context menu of any `.eatxt` file. `SerialiseAsEaxmlHandler`, however,
+takes the model from `EditorUtils.getActiveXtextEditor(event)`. Right-clicking `b.eatxt` while the
+editor of `a.eatxt` is active writes `a`'s model under the name chosen for `b`. With no EATXT editor
+open, the command does nothing and shows no message. Workaround: open the file and make its editor
+active before converting. This behaviour predates this branch. The handler should load the selected
+file when the command comes from the Project Explorer.
 
 ## Reproducing
 

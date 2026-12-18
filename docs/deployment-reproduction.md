@@ -298,3 +298,78 @@ SUCCESS** (3.5 to 4.5 min with a warm Maven/p2 cache).
   product reuses the platform's branding.
 * **macOS:** the package is not signed or notarized, and is untested.
 * Packaged jars still contain empty `.gitkeep` files and Xtend `._trace` files. This is cosmetic.
+
+## 7. Issues found in manual testing of the package
+
+A manual test of the Windows package from section 6 found two functional problems. Both were
+reproduced in a freshly unpacked package, then fixed and re-tested. Each fix is its own commit. The
+regression tests are described in [`roundtrip/regression/README.md`](roundtrip/regression/README.md).
+
+### 7.1 Issue 1: round trip added `isElementary false;`
+
+*EATXT → EAXML → EATXT* added `isElementary false;` to every `DesignFunctionType`, although the
+original file did not set it.
+
+* **Root cause:** the EATOP EAXML writer, in the restored `org.eclipse.eatop.serialization`, wrote
+  every unset single-valued attribute. It wrote the default value where the attribute has one
+  (`<IS-ELEMENTARY>false`), and an empty `xsi:nil` element otherwise. The EAXML reader then set the
+  attribute, and the Xtext serializer correctly printed it. The import side had no fault. Details:
+  finding F4 in [`roundtrip/README.md`](roundtrip/README.md#findings).
+* **Fix:** `ExtendedXMLPersistenceMappingSaveImpl` skips optional single-valued attributes that are
+  not set, as EMF's own writer does. Mandatory attributes, references and containments are written
+  as before.
+* **Explicit defaults are kept.** Every optional attribute with a non-null default in
+  `eastadl22.ecore` is `unsettable` (17 attributes), so the metamodel distinguishes
+  `isElementary false;` from an omitted `isElementary` in every such case. Verified:
+  `isElementary false;` and `isElementary true;` survive EATXT → EAXML → EATXT, and an omitted
+  value stays omitted.
+* **Side effect:** the exports no longer contain empty `xsi:nil` elements, for example 28 → 0 for
+  `example.eatxt` and 20 → 0 for the T4 model. They also no longer contain default
+  `ACTUAL-`/`REQUIRED-BINDING-TIME` values that were not in the source (T4: 3 → 0).
+
+### 7.2 Issue 2: *New → EAtxt File* created nothing and showed no error
+
+The wizard finished, but no file appeared, and nothing was reported.
+
+* **Root cause 1 (file encoding):** `EatxtFileTemplateProvider.xtend` was stored in ISO-8859-1.
+  Its template uses the guillemets `«…»` of Xtend. The Maven build (`project.build.sourceEncoding`
+  UTF-8) read it as UTF-8, and so does any Eclipse workspace that uses UTF-8, which is the default of
+  newer Eclipse releases. The guillemets therefore became invalid characters. The generated Java
+  then used the literal path `"�folder�/�name�.eatxt"` instead of the folder and name the user
+  entered. Xtext's `WorkspaceFileGenerator` treats the first segment of that path as a project. That
+  project does not exist, so the file could not be created. The same fault is in IDE builds made
+  with Eclipse 2023-06 and 2025-06, not only in the package.
+* **Root cause 2 (lost error):** Xtext's `TemplateNewFileWizard` catches the exception and only
+  logs it through log4j. The package lacked the fragment `org.eclipse.xtext.logging`, which routes
+  log4j to the Eclipse log. Eclipse IDE packages contain it. Without it, log4j printed
+  `log4j:WARN No appenders could be found` and discarded the message, so `.metadata/.log` was not
+  even created.
+* **Fixes:**
+  * All six Latin-1 sources of `org.bumble.eatxt`, `.ui` and `.ide` were converted to UTF-8. Only
+    the template contained non-ASCII code; the others have `ö` or `«` in comments.
+  * `.ui`, `.ide` and `.common` got `.settings/org.eclipse.core.resources.prefs` with
+    `encoding/<project>=UTF-8`, as `org.bumble.eatxt` already had. Eclipse then reads them as UTF-8
+    whatever the workspace default is.
+  * The ISO-8859-1 override in `releng/org.bumble.eatxt.generator/pom.xml` is no longer needed and
+    was removed.
+  * The product (`eatxt.product`, now `type="mixed"`) includes `org.eclipse.xtext.logging`.
+* **Verification:**
+  * The generated `EmptyEatxtFile.java` now builds the path from `getFolder()` and `getName()`, and
+    the content from `"EAPackage " + packageName`.
+  * The Maven build reports no encoding warnings.
+  * In the rebuilt package, the wizard created `wizardtest.eatxt` in the selected project, with
+    `EAPackage WizardPackage`, and opened it.
+
+### 7.3 Regression results (rebuilt Windows package)
+
+| Test | Before the fixes | After |
+|---|---|---|
+| `run-regression.ps1` (R1, R2) | 3 FAIL, 3 PASS (exit 1) | 6 PASS (exit 0) |
+| G1 *Convert to EAXML* on `example.eatxt` | 3 `IS-ELEMENTARY`, 28 `xsi:nil` | 0, 0; nothing else changed |
+| G2/G3 `defaults.eatxt` → EAXML → EATXT | (extra `isElementary false;` on `Omitted`) | `Omitted` unchanged; explicit `false`/`true` kept |
+| G4 `example.eatxt` round trip | 3 extra `isElementary false;` | none; formatting differences only |
+| G5 *New → EAtxt File* | no file, no message | file created, correct content, opened |
+
+One more limitation was found while testing and is **not fixed**: *Convert to EAXML…* exports the
+active editor's model rather than the file that was right-clicked. With no EATXT editor open, it does
+nothing. This is finding F5 in [`roundtrip/README.md`](roundtrip/README.md#findings).
