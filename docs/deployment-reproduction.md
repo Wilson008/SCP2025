@@ -232,3 +232,69 @@ F2 and F3 were defects in the existing `org.bumble.eatxt.ui` handlers, independe
 plug-in. Both handlers now export a copy, serialise into memory, write the file only on success, and
 report failures in a dialog. The re-test is in [`roundtrip/README.md`](roundtrip/README.md).
 F1 is unchanged: it is a property of the grammar.
+
+---
+
+## 6. Phase 3: ready-to-run packages and update site
+
+Goal: users can install and run EATXT with **no development environment and no manual code
+generation**.
+
+### 6.1 Changes
+
+* **Headless build** (Maven 3.9 + Tycho 4.0.13, pomless). `cd eatxt; mvn clean verify` builds
+  everything. The files are `eatxt/.mvn/extensions.xml`, `eatxt/pom.xml`, and `features/` and
+  `releng/org.bumble.eatxt.{generator,p2,product}`.
+  * The feature, category and product layout follows the upstream build in
+    [blended-modeling/eatxt](https://github.com/blended-modeling/eatxt) (commit `b2b6966`).
+    That build was adapted to this repository's plug-in set, to Tycho 4 and to the restored
+    serialization plug-in.
+  * The EATOP/Artop feature is licensed EPL-1.0, like its plug-ins; the EATXT feature is EPL-2.0.
+* **Code generation in the build.** `releng/org.bumble.eatxt.generator` compiles the
+  workflow's helper classes and runs `GenerateEatxt.mwe2` in a forked JVM (Xtext 2.25 from Maven
+  Central, the same version as the target platform). The generated `src-gen` of
+  `org.bumble.eatxt`, `.ide` and `.ui` is **identical** to what the MWE2 run in the IDE produces.
+  The `.xtend` sources of the plug-ins are compiled by `xtend-maven-plugin`.
+* **Outputs:**
+  * `releng/org.bumble.eatxt.p2/target/eatxt-update-site-<version>.zip`, a p2 repository with the
+    EATXT feature and the Sphinx and Xerces bundles that release trains no longer contain.
+  * `releng/org.bumble.eatxt.product/target/products/eatxt-1.0.0-{win32.win32.x86_64.zip,
+    linux.gtk.x86_64.tar.gz, macosx.cocoa.x86_64.tar.gz}`, each about 255 MB. Each package
+    contains Eclipse Platform 4.19 (2021-03) with Xtext, Sphinx and EMF, the EATXT plug-ins, the
+    example project, and a JustJ **Java 17.0.21** runtime. `eatxt.ini` points `-vm` at that
+    runtime.
+* **CI:** `.github/workflows/build.yml` runs the build on pushes and pull requests. On a `v*` tag
+  it publishes the update site and the packages, plus `SHA256SUMS.txt`, as a GitHub release.
+  *It has not run yet, because nothing has been pushed.*
+* **Defects found by these tests and fixed:**
+  * **P1:** `org.eclipse.eatop.serialization` let JAXP choose the SAX parser. In a stock Eclipse
+    IDE that returns the JDK-internal `com.sun.org.apache.xerces` parser. Every EAXML load then
+    failed with `ClassCastException: ExtendedErrorHandlerWrapper cannot be cast to
+    …XMLErrorHandler`, so references from `.eatxt` into `.eaxml` files and *Convert to EAtxt*
+    broke. `ExtendedXMLPersistenceMappingLoadImpl.makeParser()` now always creates the
+    `org.apache.xerces` parser.
+  * **P2:** `org.bumble.eatxt.ui` did not package its `icons/` folder, which logged
+    *"The image could not be loaded: …/icons/eatxt_file.png"*.
+
+### 6.2 Verification
+
+Build: `mvn -B -ntp clean verify` with JDK 17.0.x and Maven 3.9.11 on Windows 11: **BUILD
+SUCCESS** (3.5 to 4.5 min with a warm Maven/p2 cache).
+
+| ID | Environment | Steps | Result |
+|---|---|---|---|
+| P-W | Windows 11 x64, **no Java on `PATH`, no `JAVA_HOME`** | Unzip, start `eatxt.exe`, new workspace, import the bundled example, open `example.eatxt`, introduce and undo an error, *Convert to EAXML*, *Convert to EAtxt* | **Pass.** The editor, outline and validation work. Both conversions are **byte-identical** to the results of the development setup (`docs/roundtrip`, T1/T2 step 1). The repeated check of the rebuilt package (with P1 and P2 fixed) is also identical, with an empty error log. [Screenshot](packaging/windows-package-editor.jpg) |
+| P-L | Ubuntu on WSL 2 with WSLg (x86_64), **no Java installed** | `tar xzf`, start `eatxt/eatxt`, same steps as P-W | **Pass.** Outputs identical to P-W apart from line endings (LF instead of CRLF); `compare_eaxml.py` reports *EQUIVALENT*. GNU tar prints harmless `LIBARCHIVE.creationtime` warnings. |
+| P-M | macOS x86_64 / Apple Silicon | — | **Not tested** (no Mac available). It is built the same way as P-W and P-L; it is not signed, so `xattr -cr EATXT.app` is needed. |
+| U-1 | Fresh *Eclipse Modeling Tools* 2023-06 (Xtext 2.31, Java 17.0.7) | Install `org.bumble.eatxt.feature` from the update-site zip plus the 2023-06 release site (p2 director) | Install **passes** (about 20 s; adds Sphinx 0.11.2, LSP4J 0.21 and the EATXT/EATOP bundles). Before P1 was fixed, every EAXML load failed (see P1). |
+| U-2 | As U-1, with the rebuilt update site | Import the example, open `example.eatxt`, let the builder link it against `example.eaxml` | **Pass.** 0 errors and an empty error log. [Screenshot](packaging/stock-eclipse-2306-update-site.jpg). The conversion commands were not clicked here: the test harness does not allow context-menu clicks in a full IDE. They run through the same loader that linking exercised. |
+
+### 6.3 Remaining limitations
+
+* **Size:** each package is about 255 MB because it contains a complete Eclipse Platform with
+  JDT/PDE (needed by Xtext) and a Java runtime.
+* **Platform base:** the packages use Eclipse 2021-03, the version of the target platform.
+  Apple-Silicon Macs need Rosetta 2. The window title says *Eclipse Platform*, because the
+  product reuses the platform's branding.
+* **macOS:** the package is not signed or notarized, and is untested.
+* Packaged jars still contain empty `.gitkeep` files and Xtend `._trace` files. This is cosmetic.

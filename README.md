@@ -10,7 +10,57 @@ and the Eclipse plug-ins that make up the editor. You can convert models between
 > clean-machine reproduction behind these instructions is documented in
 > [`docs/deployment-reproduction.md`](docs/deployment-reproduction.md).
 
-## Requirements
+## Quick start (no build needed)
+
+Each [GitHub release](https://github.com/Wilson008/SCP2025/releases) ships ready-to-run packages.
+They are a complete Eclipse-based application with EATXT and a Java 17 runtime built in. You
+need neither Java, nor Eclipse, nor Xtext, nor this source code.
+
+| Platform | Download | Start |
+|---|---|---|
+| Windows x64 | `eatxt-1.0.0-win32.win32.x86_64.zip` | Unzip, then run `eatxt\eatxt.exe` |
+| Linux x64 | `eatxt-1.0.0-linux.gtk.x86_64.tar.gz` | `tar xzf …`, then run `eatxt/eatxt` (needs GTK 3) |
+| macOS (Intel; Apple Silicon via Rosetta 2) | `eatxt-1.0.0-macosx.cocoa.x86_64.tar.gz` | `tar xzf …`, then `xattr -cr EATXT.app` (the app is not signed), then open `EATXT.app` |
+
+Unpack into a folder whose path you can write to. On Windows, do not use `C:\Program Files`.
+`SHA256SUMS.txt` in the release lists the checksums.
+
+1. Start EATXT and choose a workspace folder.
+2. *File → Import… → General → Existing Projects into Workspace*, root directory
+   `examples` (inside the unpacked folder), tick *Copy projects into workspace*, *Finish*.
+3. Open `example.eatxt`. Right-click a file → *Convert to EAXML…* / *Convert to EAtxt…*.
+
+The Windows and Linux packages were tested on machines without Java; the macOS package is built
+the same way but has **not** been tested (see
+[`docs/deployment-reproduction.md`](docs/deployment-reproduction.md#6-phase-3-ready-to-run-packages-and-update-site)).
+
+### Alternative: install into your own Eclipse
+
+The release also contains `eatxt-update-site-….zip`, a p2 repository. In Eclipse **2023-06 or
+newer** (an *Eclipse Modeling Tools* package is easiest) choose *Help → Install New Software… →
+Add… → Archive…*, select the zip, tick *EATXT*, keep *Contact all update sites during install*
+ticked (Xtext and EMF come from the Eclipse release site), finish and restart.
+
+### Build the packages yourself
+
+With JDK 17+ and Maven 3.9+ on the `PATH`:
+
+```
+cd eatxt
+mvn clean verify
+```
+
+This generates the Xtext code (no MWE2 run in an IDE needed), compiles all plug-ins and writes
+the update site to `eatxt/releng/org.bumble.eatxt.p2/target/` and the three packages to
+`eatxt/releng/org.bumble.eatxt.product/target/products/`. The first run downloads about 1.5 GB
+and takes 5 to 10 minutes. `.github/workflows/build.yml` runs the same build on GitHub Actions and
+attaches the results to a release when a `v*` tag is pushed.
+
+## For developers: run from source in the Eclipse IDE
+
+Only needed if you want to change the grammar or the editor.
+
+### Requirements
 
 | What | Version |
 |---|---|
@@ -23,7 +73,7 @@ and the Eclipse plug-ins that make up the editor. You can convert models between
 You do **not** need to install Sphinx, LSP4J, EMF or any other library yourself. Step 4
 (the target platform) provides all of them in the right versions.
 
-## Build and run the editor
+### Build and run the editor
 
 1. **Install Xtext.** In Eclipse choose *Help → Install New Software…*, *Work with: --All
    Available Sites--*, tick *Modeling → Xtext Complete SDK*, then finish and restart.
@@ -91,6 +141,8 @@ You do **not** need to install Sphinx, LSP4J, EMF or any other library yourself.
   implementation
 * `eatxt/plugins/org.eclipse.eatop.*`, `org.artop.eel.common`: the EAST-ADL 2.2 metamodel and
   supporting libraries (from Eclipse EATOP / Artop)
+* `eatxt/pom.xml`, `eatxt/.mvn`, `eatxt/features`, `eatxt/releng/org.bumble.eatxt.{generator,p2,product}`:
+  the Maven/Tycho build (generator, features, update site, packages)
 * `eatxt/releng/org.bumble.eatxt.target`: the target platform (Eclipse 2021-03, Sphinx 0.11.2,
   LSP4J 0.12, Orbit)
 * `eatxt/examples`: example models
