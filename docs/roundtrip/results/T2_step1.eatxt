@@ -1,0 +1,31 @@
+EAPackage DataTypesPackage {
+	uuid "03";
+	RangeableValueType AA_PercentType {
+		uuid "ac61934c-8851-4742-acde-2f41e401febb";
+		accuracy 1.0;
+		resolution 1.0;
+		significantDigits 3;
+		baseRangeable "DataTypesPackage.MyFloatDatatype" ;
+	}
+	EANumerical MyFloatDatatype {
+		uuid "7767d152-b6f0-411d-1";
+		unit "DataTypesPackage.MyTimeUnit" ;
+	}
+	Unit MyTimeUnit {
+		uuid "7767d152-b6f0-411d-3";
+		factor 1.0;
+		symbol ms;
+		offset 0.0;
+		quantity "DataTypesPackage.MyTimeQuantity" ;
+	}
+	Quantity MyTimeQuantity {
+		uuid "7767d152-b6f0-411d-4";
+		amountOfSubstanceExp 0;
+		electricCurrentExp 0;
+		lengthExp 0;
+		luminousIntensityExp 0;
+		massExp 0;
+		thermodynamicTemperatureExp 0;
+		timeExp 1;
+	}
+}

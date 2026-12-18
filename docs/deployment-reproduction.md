@@ -162,7 +162,7 @@ Further checks:
 ![V2 runtime editor](reproduction/v2-2506-runtime-editor-works.jpg)
 ![V3 before a Java 17 runtime is registered](reproduction/v3-2306-jdk11-unbound-javase17.jpg)
 
-### 4.3 New finding, still open: R7, the EAXML (de)serialisation plug-in is missing
+### 4.3 New finding: R7, the EAXML (de)serialisation plug-in is missing (resolved, see section 5)
 
 Once the editor could start, the re-test went further than the baseline ever did, and it found a
 defect that the configuration fixes cannot address:
@@ -184,6 +184,49 @@ defect that the configuration fixes cannot address:
   noticing.
 * Not affected: editing `.eatxt` files (highlighting, validation, outline, references inside
   `.eatxt` files).
-* Fix (pending a decision): add `org.eclipse.eatop.serialization` from `blended-modeling/eatxt`
-  (EPL) to `eatxt/plugins/`, restore the `Require-Bundle` entry, then re-test conversion in both
-  directions.
+* Fix: add `org.eclipse.eatop.serialization` from `blended-modeling/eatxt` (EPL) to
+  `eatxt/plugins/`, restore the `Require-Bundle` entry, then re-test conversion in both
+  directions. This was done; see section 5.
+
+## 5. Restoring `org.eclipse.eatop.serialization` (R7) and round-trip verification
+
+### 5.1 Changes
+
+* Added `eatxt/plugins/org.eclipse.eatop.serialization`, copied from `blended-modeling/eatxt` at commit
+  `b2b6966`. The Java sources, `about.html` (EPL 1.0), `plugin.properties` and `build.properties`
+  are byte-identical to the original. The copyright headers (itemis and others, 2014) are unchanged.
+  `PROVENANCE.md` in the plug-in records the source and every change.
+* Restored `org.eclipse.eatop.serialization;visibility:=reexport` in the `Require-Bundle` of
+  `org.eclipse.eatop.eastadl22`, which reverts commit `4cb6430`.
+* Java level 1.6 → 17, like the other plug-ins. One extra change was needed. The plug-in uses
+  JAXP/SAX/DOM, and through `sphinx.emf` → `org.apache.xerces` it also receives Orbit's `javax.xml`
+  bundle, which contains the same packages as the JDK module `java.xml`. JDT therefore failed with
+  81 errors (*"The package org.xml.sax is accessible from more than one module: <unnamed>,
+  java.xml"*). Adding `Import-Package` did not help. Limiting the plug-in's JRE container to
+  `java.base` (`limit-modules`) fixed it. The compiler then uses the same `javax.xml` bundle that
+  OSGi wires at runtime.
+
+### 5.2 Verification (V4: Eclipse 2023-06, Java 17, new workspace)
+
+* Build: the workspace has 30 errors before MWE2, as expected (`src-gen` empty). After MWE2 it has
+  **0 errors** and 62 warnings.
+* Importing a project with `.eaxml` files: **no builder error**. The R7 symptom is gone.
+* *Convert to EAXML…* and *Convert to EAtxt…*: **both work**.
+* Round-trip: tested on 3 models that conform to the metamodel. The largest has 104 elements and
+  155 cross-references. For each model the structure, attribute values, cross-references
+  (target and type), UUIDs and the order of elements are **preserved**. After one cycle, both
+  formats reach a **byte-identical** fixed point. Method, results and tools are in
+  [`roundtrip/README.md`](roundtrip/README.md).
+
+### 5.3 Remaining findings (not fixed here)
+
+* **F1:** *Convert to EAtxt* refuses models that lack a feature the EAST-ADL metamodel declares
+  mandatory (e.g. `FunctionFlowPort.type`). The grammar requires these features. Two of the
+  upstream example models have such gaps; `roundtrip/check_mandatory.py` lists them.
+* **F2:** when that happens, the handler leaves an empty `.eatxt` file behind and shows no error.
+  It catches `IOException` only; the error is a `RuntimeException`.
+* **F3:** a second *Convert to EAXML* from the same open editor writes an empty `.eaxml`. The first
+  export moves the model out of the editor's resource (`addAll` without copying).
+
+F2 and F3 are defects in the existing `org.bumble.eatxt.ui` handlers. They are independent of the
+restored plug-in.

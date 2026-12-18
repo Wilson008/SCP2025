@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<EAXML xmlns="http://east-adl.info/2.2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://east-adl.info/2.2.0 eastadl_2-2-0.xsd">
+  <TOP-LEVEL-PACKAGES>
+    <EA-PACKAGE>
+      <SHORT-NAME>DataTypes</SHORT-NAME>
+      <CATEGORY xsi:nil="true"/>
+      <NAME xsi:nil="true"/>
+      <OWNED-COMMENTS/>
+      <SUB-PACKAGES/>
+      <ELEMENTS>
+        <EA-NUMERICAL>
+          <SHORT-NAME>Integer_uint8</SHORT-NAME>
+          <CATEGORY xsi:nil="true"/>
+          <NAME xsi:nil="true"/>
+          <OWNED-COMMENTS/>
+          <TEXT xsi:nil="true"/>
+          <URI xsi:nil="true"/>
+          <MAX xsi:nil="true"/>
+          <MIN xsi:nil="true"/>
+        </EA-NUMERICAL>
+      </ELEMENTS>
+    </EA-PACKAGE>
+    <EA-PACKAGE>
+      <SHORT-NAME>FcnDesignTypes</SHORT-NAME>
+      <CATEGORY xsi:nil="true"/>
+      <NAME xsi:nil="true"/>
+      <OWNED-COMMENTS/>
+      <SUB-PACKAGES/>
+      <ELEMENTS>
+        <DESIGN-FUNCTION-TYPE>
+          <SHORT-NAME>WiperCtrl</SHORT-NAME>
+          <CATEGORY xsi:nil="true"/>
+          <NAME xsi:nil="true"/>
+          <OWNED-COMMENTS/>
+          <TRACEABLE-SPECIFICATION-REFS/>
+          <OWNED-RELATIONSHIPS/>
+          <IS-ELEMENTARY>false</IS-ELEMENTARY>
+          <PORT-GROUPS/>
+          <CONNECTORS/>
+          <PORTS>
+            <FUNCTION-FLOW-PORT>
+              <SHORT-NAME>WipingCmd</SHORT-NAME>
+              <CATEGORY xsi:nil="true"/>
+              <NAME xsi:nil="true"/>
+              <OWNED-COMMENTS/>
+              <DIRECTION>OUT</DIRECTION>
+              <TYPE-TREF TYPE="EA-NUMERICAL">/DataTypes/Integer_uint8</TYPE-TREF>
+            </FUNCTION-FLOW-PORT>
+          </PORTS>
+          <PARTS/>
+        </DESIGN-FUNCTION-TYPE>
+        <DESIGN-FUNCTION-TYPE>
+          <SHORT-NAME>WiperMotor</SHORT-NAME>
+          <CATEGORY xsi:nil="true"/>
+          <NAME xsi:nil="true"/>
+          <OWNED-COMMENTS/>
+          <TRACEABLE-SPECIFICATION-REFS/>
+          <OWNED-RELATIONSHIPS/>
+          <IS-ELEMENTARY>false</IS-ELEMENTARY>
+          <PORT-GROUPS/>
+          <CONNECTORS/>
+          <PORTS>
+            <FUNCTION-FLOW-PORT>
+              <SHORT-NAME>WipingCmd</SHORT-NAME>
+              <CATEGORY xsi:nil="true"/>
+              <NAME xsi:nil="true"/>
+              <OWNED-COMMENTS/>
+              <DIRECTION>IN</DIRECTION>
+              <TYPE-TREF TYPE="EA-NUMERICAL">/DataTypes/Integer_uint8</TYPE-TREF>
+            </FUNCTION-FLOW-PORT>
+          </PORTS>
+          <PARTS/>
+        </DESIGN-FUNCTION-TYPE>
+      </ELEMENTS>
+    </EA-PACKAGE>
+    <EA-PACKAGE>
+      <SHORT-NAME>FcnDesignArchitecture</SHORT-NAME>
+      <CATEGORY xsi:nil="true"/>
+      <NAME xsi:nil="true"/>
+      <OWNED-COMMENTS/>
+      <SUB-PACKAGES/>
+      <ELEMENTS>
+        <DESIGN-FUNCTION-TYPE>
+          <SHORT-NAME>FDAWithController</SHORT-NAME>
+          <CATEGORY xsi:nil="true"/>
+          <NAME xsi:nil="true"/>
+          <OWNED-COMMENTS/>
+          <TRACEABLE-SPECIFICATION-REFS/>
+          <OWNED-RELATIONSHIPS/>
+          <IS-ELEMENTARY>false</IS-ELEMENTARY>
+          <PORT-GROUPS/>
+          <CONNECTORS>
+            <FUNCTION-CONNECTOR>
+              <SHORT-NAME>Ctrl2MotorConnector</SHORT-NAME>
+              <CATEGORY xsi:nil="true"/>
+              <NAME xsi:nil="true"/>
+              <OWNED-COMMENTS/>
+              <PORT-IREFS>
+                <PORT-IREF>
+                  <FUNCTION-PORT-REF TYPE="FUNCTION-FLOW-PORT">/FcnDesignTypes/WiperCtrl/WipingCmd</FUNCTION-PORT-REF>
+                </PORT-IREF>
+                <PORT-IREF>
+                  <FUNCTION-PORT-REF TYPE="FUNCTION-FLOW-PORT">/FcnDesignTypes/WiperMotor/WipingCmd</FUNCTION-PORT-REF>
+                </PORT-IREF>
+              </PORT-IREFS>
+            </FUNCTION-CONNECTOR>
+          </CONNECTORS>
+          <PORTS/>
+          <PARTS>
+            <DESIGN-FUNCTION-PROTOTYPE>
+              <SHORT-NAME>wiperCtrl</SHORT-NAME>
+              <CATEGORY xsi:nil="true"/>
+              <NAME xsi:nil="true"/>
+              <OWNED-COMMENTS/>
+              <TYPE-TREF TYPE="DESIGN-FUNCTION-TYPE">/FcnDesignTypes/WiperCtrl</TYPE-TREF>
+            </DESIGN-FUNCTION-PROTOTYPE>
+            <DESIGN-FUNCTION-PROTOTYPE>
+              <SHORT-NAME>wiperMotor</SHORT-NAME>
+              <CATEGORY xsi:nil="true"/>
+              <NAME xsi:nil="true"/>
+              <OWNED-COMMENTS/>
+              <TYPE-TREF TYPE="DESIGN-FUNCTION-TYPE">/FcnDesignTypes/WiperMotor</TYPE-TREF>
+            </DESIGN-FUNCTION-PROTOTYPE>
+          </PARTS>
+        </DESIGN-FUNCTION-TYPE>
+      </ELEMENTS>
+    </EA-PACKAGE>
+  </TOP-LEVEL-PACKAGES>
+</EAXML>

@@ -60,12 +60,16 @@ You do **not** need to install Sphinx, LSP4J, EMF or any other library yourself.
    Right-click a file and choose *Convert to EAXML…* / *Convert to EAtxt…* to convert between
    the two formats.
 
-> **Known issue: EAXML conversion.** This repository does not contain the plug-in
-> `org.eclipse.eatop.serialization`, which reads and writes `.eaxml`. *Convert to EAXML/EAtxt*,
-> and building a project that contains `.eaxml` files, therefore fail with
-> `NoClassDefFoundError: org/eclipse/eatop/serialization/SerializationFactory`. Editing `.eatxt`
-> files is not affected. See section 4.3 of
-> [`docs/deployment-reproduction.md`](docs/deployment-reproduction.md).
+> **EAXML conversion notes.** The conversion preserves structure, attributes, cross-references and
+> UUIDs in both directions (see [`docs/roundtrip/README.md`](docs/roundtrip/README.md)). Three known
+> limitations:
+> * *Convert to EAtxt* only accepts models that set every mandatory feature of the EAST-ADL
+>   metamodel. Otherwise it fails, writes an **empty** `.eatxt` and reports the error only in the
+>   *Error Log*. `docs/roundtrip/check_mandatory.py` lists the gaps beforehand.
+> * Run *Convert to EAXML* only once per opening of an editor. Running it again writes an empty
+>   file; close and reopen the `.eatxt` file first.
+> * Cross-references are resolved against **all** `.eatxt`/`.eaxml` files in the workspace. Do not
+>   keep two copies of the same model in one workspace, or you will get duplicate names.
 
 ## Troubleshooting
 
@@ -77,6 +81,7 @@ You do **not** need to install Sphinx, LSP4J, EMF or any other library yourself.
 | `Compiling for Java version '1.5'/'1.6' is no longer supported` | You are on an older version of this repository. Pull the latest version; all plug-ins now compile for Java 17. |
 | Runtime Eclipse opens, but `.eatxt` files show *"unable to load class org.bumble.eatxt.ui.EatxtExecutableExtensionFactory"* | Step 5 did not run successfully. Fix that first. |
 | The runtime Eclipse does not start on an Apple-Silicon Mac | See *Platform* above: use the x86_64 Eclipse package. |
+| `NoClassDefFoundError: org/eclipse/eatop/serialization/SerializationFactory` | You are on an older version of this repository that lacks the plug-in `org.eclipse.eatop.serialization`. Pull the latest version. |
 | `The import org.eclipse.sphinx … cannot be resolved` | The target platform is not active (step 4). Do **not** install Sphinx into your IDE. |
 
 ## Repository layout

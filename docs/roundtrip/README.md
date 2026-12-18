@@ -1,0 +1,146 @@
+# EAXML ↔ EATXT round-trip verification
+
+Date: 2026-12-18. Build: branch `fix/clean-machine-deployment` with the restored
+`org.eclipse.eatop.serialization` plug-in, built in a fresh Eclipse 2023-06 workspace (Java 17), with
+the target platform `org.bumble.eatxt.target`. The MWE2 workflow ran, and the workspace had 0 errors
+and 62 warnings.
+
+## Summary
+
+| | Result |
+|---|---|
+| Restored plug-in builds | **Yes**: in a clean workspace on Java 17, after one classpath adjustment (see `eatxt/plugins/org.eclipse.eatop.serialization/PROVENANCE.md`) |
+| *Convert to EAXML…* (EATXT → EAXML) | **Works**. Before the plug-in was restored it failed with `NoClassDefFoundError` |
+| *Convert to EAtxt…* (EAXML → EATXT) | **Works** for models that conform to the EAST-ADL 2.2 metamodel |
+| Importing a project that contains `.eaxml` | **Works**. Before: "'Building' has encountered a problem" |
+| Round-trip preserves structure, attributes, cross-references, UUIDs, order | **Yes**, for all three conforming test models (details below) |
+| Round-trip is stable | **Yes**: after one cycle, both formats reach a byte-identical fixed point |
+| Models that violate mandatory multiplicities | **Cannot be converted to EATXT** (by design of the grammar); see F1 |
+| Defects found in the existing conversion handlers | F2 (a failed import leaves an empty file, with no message), F3 (a second export from the same editor writes an empty file, with no message) |
+
+## Method
+
+The conversions were run through the real UI commands (*Convert to EAXML…* /
+*Convert to EAtxt…*) in the runtime Eclipse. The scope provider resolves cross-references against
+**all** `.eatxt`/`.eaxml` files in the workspace. To rule out cross-talk, the test project therefore
+contained exactly one model at a time, and outputs were written outside the workspace.
+
+Comparison was done on the EAXML side with [`compare_eaxml.py`](compare_eaxml.py). It identifies
+every model element by its SHORT-NAME path (the path EAXML references use) and compares:
+
+* **elements**: every element with a SHORT-NAME (path and type)
+* **attributes**: every leaf value, e.g. `ACCURACY`, `DIRECTION`, `SYMBOL`, `TIME-EXP`
+* **references**: every `*-REF` / `*-TREF`, with target path **and** target `TYPE`
+* **uuids**: the UUID of every element
+* **order**: the order of elements within each containment feature
+
+Representations of "no value" (absent element, `<X></X>`, `<X xsi:nil="true"/>`, `UUID=""`) are
+counted separately and are not treated as semantic differences. As a sanity check, comparing two
+*different* models reports 48 differences.
+
+[`check_mandatory.py`](check_mandatory.py) lists the elements that lack a feature the metamodel
+(`eastadl22.ecore`) declares mandatory (lower bound ≥ 1).
+
+## Test models
+
+| Id | Model | Source | Size | Elements | References | UUIDs | Conforms? |
+|---|---|---|---|---|---|---|---|
+| T1 | `example.eatxt` | this repo, `eatxt/examples/…` | 875 B | 12 | 6 | 0 | yes |
+| T2 | `example.eaxml` | this repo, `eatxt/examples/…` | 2.3 KB | 5 | 3 | 5 | yes |
+| T3 | `BasicWW_Fcn+HW_Subset_2.2.eaxml` | `blended-modeling/eatxt` @ `b2b6966`, `examples/` | 71 KB | 104 | 152 | 3 (+15 empty) | **no**: 3 violations |
+| T3r | T3 repaired with [`repair_basicww.py`](repair_basicww.py) | derived from T3 | 71 KB | 104 | 155 | 3 (+15 empty) | yes |
+| T4 | `FMU_BBW_4Wheel_2.2EM.eaxml` | `blended-modeling/eatxt` @ `b2b6966`, `examples/` | 233 KB | 406 | 596 | — | **no**: 46 violations |
+
+T3r adds exactly three references that the original lacks: `Real_float64.baseRangeable` →
+`DataTypes/Numerical`, and the two ports `Wiping_HMI_rqst` and `WiperParkStatus_Global` get type
+`DataTypes/Boolean`, the type the model's other HMI ports already use. Each target is an existing,
+type-compatible element of the same model; the rest of the file is byte-for-byte unchanged. The
+upstream models are not copied into this repository; the script regenerates T3r from the upstream file.
+
+## Results
+
+### T1: EATXT → EAXML → EATXT → EAXML
+
+| Step | Output | Result |
+|---|---|---|
+| 1. *Convert to EAXML* on `example.eatxt` | [`T1_step1.eaxml`](results/T1_step1.eaxml) | All 6 cross-references written as typed EAXML references (`TYPE-TREF TYPE="EA-NUMERICAL"`, `FUNCTION-PORT-REF TYPE="FUNCTION-FLOW-PORT"`, …) |
+| 2. *Convert to EAtxt* on step 1 | [`T1_step2.eatxt`](results/T1_step2.eatxt) | Opens with 0 problems; all references resolve. Differs from the original text only in formatting and in an explicit `isElementary false;` (the attribute's default value) on the 3 `DesignFunctionType`s |
+| 3. *Convert to EAXML* on step 2 | [`T1_step3.eaxml`](results/T1_step3.eaxml) | **Byte-identical to step 1** |
+
+### T2: EAXML → EATXT → EAXML
+
+| Step | Output | Result |
+|---|---|---|
+| 1. *Convert to EAtxt* on `example.eaxml` | [`T2_step1.eatxt`](results/T2_step1.eatxt) | All 5 UUIDs, 13 attribute values (floats, integers, `symbol ms`) and 3 references present; opens with 0 problems |
+| 2. *Convert to EAXML* on step 1 | [`T2_step2.eaxml`](results/T2_step2.eaxml) | `compare_eaxml.py`: **EQUIVALENT**. Elements 5/5, attributes 13/13, references 3/3, UUIDs 5/5, order 5/5. The only representational difference is an added empty `<URI xsi:nil="true"/>` on 2 elements |
+
+### T3r: large model, EAXML → EATXT → EAXML → EATXT
+
+| Step | Result |
+|---|---|
+| 1. *Convert to EAtxt* | 314-line `.eatxt`; opens with 0 problems; all references link |
+| 2. *Convert to EAXML* on step 1 | `compare_eaxml.py`: **EQUIVALENT**. Elements 104/104, attributes 62/62, references 155/155, UUIDs 3/3, order within features 104/104 |
+| 3. *Convert to EAtxt* on step 2 | **Byte-identical to step 1** |
+
+Representation-only differences in step 2: 15 `UUID=""` attributes are dropped, a few empty
+leaves are written as `xsi:nil`, and in 2 `DesignFunctionType`s the `<PORTS>` container is now
+written after `<CONNECTORS>`. The EATOP serializer always writes features in metamodel order; the
+order of elements within each feature is unchanged.
+
+```
+python compare_eaxml.py T3r_BasicWW_repaired.eaxml T3r_step2.eaxml
+elements   :  104 in original,  104 after round-trip, 0 differ
+attributes :   62 in original,   62 after round-trip, 0 differ
+references :  155 in original,  155 after round-trip, 0 differ
+uuids      :    3 in original,    3 after round-trip, 0 differ
+order      :  104 in original,  104 after round-trip, 0 differ
+empty leaves: 423 in original, 413 after round-trip (15 only in original, 5 only after round-trip; not semantic)
+RESULT: EQUIVALENT
+```
+
+## Findings
+
+**F1: models that violate the metamodel cannot be converted to EATXT.** The grammar enforces the
+lower bounds of `eastadl22.ecore`, for example `'baseRangeable' baseRangeable=[EANumerical] ';'` is
+not optional. The serializer therefore refuses models that lack a mandatory feature. Both larger
+upstream examples do lack some:
+
+```
+T3  BasicWW_Fcn+HW_Subset_2.2.eaxml    2 x FunctionFlowPort.type, 1 x RangeableValueType.baseRangeable
+T4  FMU_BBW_4Wheel_2.2EM.eaxml        23 x FunctionFlowPort.type, 8 x EventFunction.eventKind,
+                                       8 x FunctionTrigger.type, 7 x ExecutionTimeConstraint.stop
+```
+
+*Convert to EAtxt* stops at the first violation:
+`RuntimeException: Could not serialize FunctionFlowPort: FunctionFlowPort.type is required to have a value`.
+This is consistent behaviour for a language that encodes the metamodel's constraints. It does mean
+that EATXT accepts only valid models. Run `check_mandatory.py` first to see every violation at once.
+(The upstream examples `BasicWW_*.eaxml` without `_2.2` use the older EAST-ADL 2.1.12 namespace and
+were not tested.)
+
+**F2: a failed *Convert to EAtxt* leaves an empty file and shows no error.** When
+serialisation fails (F1), `ImportFromEaxmlHandler` has already created the target file. It leaves a
+0-byte `.eatxt` behind and only logs the exception; the user sees nothing. Cause: `xtextResource.save()`
+throws a `RuntimeException`, but the handler catches only `IOException`.
+
+**F3: exporting twice from the same open editor writes an empty `.eaxml`.**
+`SerialiseAsEaxmlHandler` calls `xmlResource.getContents().addAll(resource.getContents())`. That
+*moves* the model out of the editor's resource, inside what is meant to be a read-only unit of
+work. A second *Convert to EAXML* from the still-open editor (no edit in between) writes a 0-byte
+file, with no message or log entry. Reproduced with T3r: the first export was 72,975 bytes, the
+second 0. Closing and reopening the editor avoids it. The likely fix is to add
+`EcoreUtil.copyAll(resource.getContents())` instead of the original objects.
+
+F2 and F3 are in the existing UI code of `org.bumble.eatxt.ui`, not in the restored plug-in. They
+are documented here and not fixed in this change.
+
+## Reproducing
+
+1. Build as described in the top-level `README.md`, start the runtime Eclipse, and create a project
+   that contains only the model under test.
+2. Run the conversion command, and write the output **outside** the workspace.
+3. Swap the output in as the only model and convert back.
+4. `python compare_eaxml.py ORIGINAL.eaxml ROUNDTRIP.eaxml`
+
+SHA-256 of the inputs used: `example.eatxt` `fc4e73e1…`, `example.eaxml` `1d0332dd…`,
+`BasicWW_Fcn+HW_Subset_2.2.eaxml` `1b0eaa8f…`, T3r `a1f9ce35…`, `FMU_BBW_4Wheel_2.2EM.eaxml` `1b6ed00d…`.
