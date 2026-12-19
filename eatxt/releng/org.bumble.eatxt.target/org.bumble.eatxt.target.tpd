@@ -1,6 +1,6 @@
 target "east-adl-simplified" with source requirements
 
-location "http://download.eclipse.org/releases/2021-03/" eclipse-2021-03 {
+location "https://download.eclipse.org/releases/2021-03/" eclipse-2021-03 {
 	org.eclipse.emf.sdk.feature.group
 	org.eclipse.xtext.sdk.feature.group
 	org.eclipse.e4.rcp.feature.group
@@ -13,7 +13,6 @@ location "http://download.eclipse.org/releases/2021-03/" eclipse-2021-03 {
 
 location "https://download.eclipse.org/sphinx/updates/release/0.11.2/" sphinx {
 	org.eclipse.sphinx.core.feature.group
-	org.eclipse.sphinx.runtime.feature.group
 	org.eclipse.sphinx.emf.validation.feature.group
 	org.eclipse.sphinx.emf.serialization.feature.group
 }

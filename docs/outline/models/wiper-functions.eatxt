@@ -1,0 +1,68 @@
+EAPackage DataTypes {
+	EANumerical Integer_uint8
+}
+
+EAPackage FcnDesignTypes {
+	DesignFunctionType StalkHWFLDM {
+		FunctionFlowPort WipingHmiRqst {
+			direction out;
+			type "DataTypes.Integer_uint8";
+		}
+	}
+
+	DesignFunctionType WiperCtrlBasic {
+		FunctionFlowPort WipingHmiRqst {
+			direction in;
+			type "DataTypes.Integer_uint8";
+		}
+		FunctionFlowPort WipingCmd {
+			direction out;
+			type "DataTypes.Integer_uint8";
+		}
+	}
+
+	DesignFunctionType WiperMotorLDM {
+		FunctionFlowPort WipingCmd {
+			direction in;
+			type "DataTypes.Integer_uint8";
+		}
+	}
+}
+
+EAPackage FcnDesignArchitecture {
+	DesignFunctionType FDAWithController {
+		FunctionConnector StalkToCtrl {
+			FunctionConnector_port {
+				functionPrototype "FcnDesignArchitecture.FDAWithController.pStalkHWFLDM";
+				functionPort "FcnDesignTypes.StalkHWFLDM.WipingHmiRqst";
+			}
+			FunctionConnector_port {
+				functionPrototype "FcnDesignArchitecture.FDAWithController.wiperCtrlBasic";
+				functionPort "FcnDesignTypes.WiperCtrlBasic.WipingHmiRqst";
+			}
+		}
+		DesignFunctionPrototype pStalkHWFLDM {
+			type "FcnDesignTypes.StalkHWFLDM";
+		}
+		DesignFunctionPrototype wiperCtrlBasic {
+			type "FcnDesignTypes.WiperCtrlBasic";
+		}
+		DesignFunctionPrototype wiperMotorLDM {
+			type "FcnDesignTypes.WiperMotorLDM";
+		}
+	}
+}
+
+EAPackage Structure {
+	DesignLevel DesignLevelWW {
+		functionalDesignArchitecture DesignFunctionPrototype pFDA {
+			type "FcnDesignArchitecture.FDAWithController";
+			Comment {
+				body "Top-level function: the outline shows the content of its type below it.";
+			}
+		};
+		hardwareDesignArchitecture HardwareComponentPrototype pHDA {
+			type "HWDesignPkg.VehicleHDA";
+		};
+	}
+}

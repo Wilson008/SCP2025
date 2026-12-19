@@ -25,7 +25,7 @@ Require-Bundle: org.eclipse.eatop.eastadl22,
  org.apache.commons.logging,
  org.eclipse.emf.mwe.core,
  org.eclipse.emf.mwe.utils
-Bundle-RequiredExecutionEnvironment: JavaSE-11
+Bundle-RequiredExecutionEnvironment: JavaSE-17
 Export-Package: org.bumble.eatxt,
  org.bumble.eatxt.formatting2,
  org.bumble.eatxt.generator,

@@ -15,7 +15,7 @@ import org.eclipse.emf.mwe.utils.StandaloneSetup;
  * Registers the EAST-ADL 2.2 meta-model for consumption in the MWE2 workflow.
  * This follows the logic used in {@link XtextGeneratorStandaloneSetup#setup()}.
  * 
- * @author Jan-Philipp Steghöfer
+ * @author Jan-Philipp SteghÃ¶fer
  *
  */
 public class EatxtMWE2MetaModelRegistrar extends StandaloneSetup {

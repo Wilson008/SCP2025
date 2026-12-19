@@ -27,5 +27,13 @@ hs_err_pid*
 
 /.metadata/
 
-**/src-gen
-**/xtend-gen
+# Generated code is not versioned, but the (empty) folders must exist in a fresh clone:
+# the .classpath files list them as source folders, and JDT refuses to build a project
+# whose source folders are missing, which would prevent the MWE2 generator from running.
+**/src-gen/*
+!**/src-gen/.gitkeep
+**/xtend-gen/*
+!**/xtend-gen/.gitkeep
+
+# Temporary files of the pomless Tycho build (mvn verify)
+**/.polyglot.*

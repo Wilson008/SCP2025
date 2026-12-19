@@ -24,11 +24,11 @@ final class EmptyEatxtFile {
 	val packageName = text("Package Name", "Default")
 
 	override generateFiles(IFileGenerator generator) {
-		generator.generate('''«folder»/«name».eatxt''', '''
+		generator.generate('''Â«folderÂ»/Â«nameÂ».eatxt''', '''
 			/*
 			 * This is an example model
 			 */
-			EAPackage «packageName»
+			EAPackage Â«packageNameÂ»
 			    
 		''')
 	}

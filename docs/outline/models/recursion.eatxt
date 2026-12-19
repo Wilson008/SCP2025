@@ -1,0 +1,35 @@
+EAPackage Recursion {
+	DesignFunctionType Rec {
+		FunctionFlowPort In {
+			direction in;
+			type "DataTypes.Integer_uint8";
+		}
+		DesignFunctionPrototype inner {
+			type "Recursion.Rec";
+		}
+	}
+
+	DesignFunctionType A {
+		DesignFunctionPrototype b {
+			type "Recursion.B";
+		}
+	}
+
+	DesignFunctionType B {
+		DesignFunctionPrototype a {
+			type "Recursion.A";
+		}
+	}
+
+	DesignFunctionType Top {
+		DesignFunctionPrototype rec {
+			type "Recursion.Rec";
+		}
+		DesignFunctionPrototype viaA {
+			type "Recursion.A";
+		}
+		DesignFunctionPrototype dangling {
+			type "Recursion.Missing";
+		}
+	}
+}

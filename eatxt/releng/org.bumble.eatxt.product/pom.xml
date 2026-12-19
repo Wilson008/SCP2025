@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+
+	<parent>
+		<groupId>org.bumble.eatxt</groupId>
+		<artifactId>org.bumble.eatxt.parent</artifactId>
+		<version>1.0.0-SNAPSHOT</version>
+		<relativePath>../../pom.xml</relativePath>
+	</parent>
+
+	<artifactId>org.bumble.eatxt.product</artifactId>
+	<packaging>eclipse-repository</packaging>
+	<name>EATXT standalone packages</name>
+
+	<repositories>
+		<!-- Java 17 runtime bundled with the packages. Only this module uses it, so the target
+		     platform used in the IDE stays unchanged. -->
+		<repository>
+			<id>justj-17</id>
+			<layout>p2</layout>
+			<url>https://download.eclipse.org/justj/jres/17/updates/release/17.0.21/</url>
+		</repository>
+	</repositories>
+
+	<build>
+		<plugins>
+			<plugin>
+				<!-- JustJ refuses to be installed next to Tycho's placeholder JRE (a.jre.javase)
+				     unless the resolution declares itself a build (org.eclipse.justj.buildtime). -->
+				<groupId>org.eclipse.tycho</groupId>
+				<artifactId>target-platform-configuration</artifactId>
+				<version>${tycho.version}</version>
+				<configuration>
+					<dependency-resolution>
+						<profileProperties>
+							<org.eclipse.justj.buildtime>true</org.eclipse.justj.buildtime>
+						</profileProperties>
+					</dependency-resolution>
+				</configuration>
+			</plugin>
+			<plugin>
+				<groupId>org.eclipse.tycho</groupId>
+				<artifactId>tycho-p2-director-plugin</artifactId>
+				<version>${tycho.version}</version>
+				<configuration>
+					<formats>
+						<win32>zip</win32>
+						<linux>tar.gz</linux>
+						<macosx>tar.gz</macosx>
+					</formats>
+					<products>
+						<product>
+							<id>org.bumble.eatxt.product</id>
+							<archiveFileName>eatxt-1.0.0</archiveFileName>
+							<rootFolder>eatxt</rootFolder>
+							<rootFolders>
+								<macosx>EATXT.app</macosx>
+							</rootFolders>
+						</product>
+					</products>
+				</configuration>
+				<executions>
+					<execution>
+						<id>materialize-products</id>
+						<goals>
+							<goal>materialize-products</goal>
+						</goals>
+					</execution>
+					<execution>
+						<id>archive-products</id>
+						<goals>
+							<goal>archive-products</goal>
+						</goals>
+					</execution>
+				</executions>
+			</plugin>
+		</plugins>
+	</build>
+</project>

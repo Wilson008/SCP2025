@@ -11,6 +11,11 @@ Workflow {
 	bean = EatxtMWE2MetaModelRegistrar {}
 	
 	component = XtextGenerator {
+		// Keep the placeholder files that make the (otherwise git-ignored) src-gen/xtend-gen
+		// folders exist in a fresh clone; see eatxt/.gitignore.
+		cleaner = {
+			exclude = ".gitkeep"
+		}
 		configuration = {
 			project = StandardProjectConfig {
 				baseName = "org.bumble.eatxt"

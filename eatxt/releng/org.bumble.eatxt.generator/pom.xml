@@ -1,0 +1,195 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Runs the Xtext generator (plugins/org.bumble.eatxt/src/org/bumble/eatxt/GenerateEatxt.mwe2)
+  so that the plug-ins can be built without running the workflow in an IDE first.
+
+  The workflow uses four classes of org.bumble.eatxt itself (EatxtMWE2MetaModelRegistrar and
+  three generator fragments). They only depend on Xtext/EMF, not on generated code, whereas
+  the rest of the plug-in cannot compile before the code is generated. This module therefore
+    1. copies just those four sources (and the workflow) into target/,
+    2. compiles them against Xtext ${xtext.version} from Maven Central,
+    3. runs the workflow in a forked JVM whose working directory is plugins/org.bumble.eatxt,
+       exactly as the "GenerateEatxt.mwe2" launch in the IDE does.
+  The workflow writes src-gen/ of org.bumble.eatxt, .ide and .ui, which Tycho then compiles.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+
+	<parent>
+		<groupId>org.bumble.eatxt</groupId>
+		<artifactId>org.bumble.eatxt.parent</artifactId>
+		<version>1.0.0-SNAPSHOT</version>
+		<relativePath>../../pom.xml</relativePath>
+	</parent>
+
+	<artifactId>org.bumble.eatxt.generator</artifactId>
+	<packaging>jar</packaging>
+	<name>EATXT code generation (MWE2)</name>
+
+	<properties>
+		<language.project>${eatxt.root}/plugins/org.bumble.eatxt</language.project>
+		<workflow.sources>${project.build.directory}/workflow-src</workflow.sources>
+		<maven.compiler.release>17</maven.compiler.release>
+		<maven.deploy.skip>true</maven.deploy.skip>
+		<maven.install.skip>true</maven.install.skip>
+	</properties>
+
+	<dependencyManagement>
+		<!-- Pin EMF to the versions of the target platform (Eclipse 2021-03). Left to Maven's
+		     version ranges, emf.ecore resolves to the newest release, which does not work with
+		     the older emf.common (NoSuchFieldError: IS_OSGI_RUNNING). -->
+		<dependencies>
+			<dependency>
+				<groupId>org.eclipse.emf</groupId>
+				<artifactId>org.eclipse.emf.common</artifactId>
+				<version>2.22.0</version>
+			</dependency>
+			<dependency>
+				<groupId>org.eclipse.emf</groupId>
+				<artifactId>org.eclipse.emf.ecore</artifactId>
+				<version>2.23.0</version>
+			</dependency>
+			<dependency>
+				<groupId>org.eclipse.emf</groupId>
+				<artifactId>org.eclipse.emf.ecore.xmi</artifactId>
+				<version>2.16.0</version>
+			</dependency>
+			<dependency>
+				<groupId>org.eclipse.emf</groupId>
+				<artifactId>org.eclipse.emf.codegen</artifactId>
+				<version>2.21.0</version>
+			</dependency>
+			<dependency>
+				<groupId>org.eclipse.emf</groupId>
+				<artifactId>org.eclipse.emf.codegen.ecore</artifactId>
+				<version>2.25.0</version>
+			</dependency>
+		</dependencies>
+	</dependencyManagement>
+
+	<dependencies>
+		<dependency>
+			<groupId>org.eclipse.xtext</groupId>
+			<artifactId>org.eclipse.xtext.xtext.generator</artifactId>
+			<version>${xtext.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>org.eclipse.xtext</groupId>
+			<artifactId>org.eclipse.xtext.xbase</artifactId>
+			<version>${xtext.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>org.eclipse.xtext</groupId>
+			<artifactId>org.eclipse.xtext.common.types</artifactId>
+			<version>${xtext.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>org.eclipse.xtext</groupId>
+			<artifactId>org.eclipse.xtext.ecore</artifactId>
+			<version>${xtext.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>org.eclipse.emf</groupId>
+			<artifactId>org.eclipse.emf.mwe2.launch</artifactId>
+			<version>2.12.1</version>
+		</dependency>
+		<dependency>
+			<!-- The patched ANTLR 3.2 generator; without it the workflow tries to download it. -->
+			<groupId>org.xtext</groupId>
+			<artifactId>antlr-generator</artifactId>
+			<version>3.2.1</version>
+		</dependency>
+	</dependencies>
+
+	<build>
+		<sourceDirectory>${workflow.sources}</sourceDirectory>
+		<resources>
+			<resource>
+				<directory>${workflow.sources}</directory>
+				<includes>
+					<include>**/*.mwe2</include>
+				</includes>
+			</resource>
+		</resources>
+		<plugins>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-resources-plugin</artifactId>
+				<version>3.3.1</version>
+				<executions>
+					<execution>
+						<id>copy-workflow-sources</id>
+						<phase>initialize</phase>
+						<goals>
+							<goal>copy-resources</goal>
+						</goals>
+						<configuration>
+							<outputDirectory>${workflow.sources}</outputDirectory>
+							<resources>
+								<resource>
+									<directory>${language.project}/src</directory>
+									<includes>
+										<include>org/bumble/eatxt/GenerateEatxt.mwe2</include>
+										<include>org/bumble/eatxt/EatxtMWE2MetaModelRegistrar.java</include>
+										<include>org/bumble/eatxt/formatting2/EatxtFormatter2Fragment.xtend</include>
+										<include>org/bumble/eatxt/contentassist/EatxtContentAssistFragment.xtend</include>
+										<include>org/bumble/eatxt/templates/EatxtTemplateFragment.xtend</include>
+									</includes>
+								</resource>
+							</resources>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
+			<plugin>
+				<groupId>org.eclipse.xtend</groupId>
+				<artifactId>xtend-maven-plugin</artifactId>
+				<executions>
+					<execution>
+						<goals>
+							<goal>compile</goal>
+						</goals>
+						<configuration>
+							<outputDirectory>${project.build.directory}/xtend-gen</outputDirectory>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-compiler-plugin</artifactId>
+				<version>3.13.0</version>
+				<!-- Sources are UTF-8, like the rest of the build (project.build.sourceEncoding). -->
+			</plugin>
+			<plugin>
+				<groupId>org.codehaus.mojo</groupId>
+				<artifactId>exec-maven-plugin</artifactId>
+				<version>3.5.0</version>
+				<executions>
+					<execution>
+						<id>generate-xtext-code</id>
+						<phase>process-classes</phase>
+						<goals>
+							<goal>exec</goal>
+						</goals>
+						<configuration>
+							<executable>${java.home}/bin/java</executable>
+							<workingDirectory>${language.project}</workingDirectory>
+							<classpathScope>runtime</classpathScope>
+							<arguments>
+								<!-- Guice 3 (used by Xtext 2.25) defines classes reflectively. -->
+								<argument>--add-opens=java.base/java.lang=ALL-UNNAMED</argument>
+								<argument>-classpath</argument>
+								<classpath />
+								<argument>org.eclipse.emf.mwe2.launch.runtime.Mwe2Launcher</argument>
+								<!-- rootPath defaults to ".." in the workflow, i.e. eatxt/plugins -->
+								<argument>org.bumble.eatxt.GenerateEatxt</argument>
+							</arguments>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
+		</plugins>
+	</build>
+</project>

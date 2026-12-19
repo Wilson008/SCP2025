@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Only used by the standalone product: places the example project next to the launcher
+     (folder "examples"). Not part of the update site, so installing EATXT into an existing
+     Eclipse does not add files to the Eclipse installation folder. -->
+<feature
+      id="org.bumble.eatxt.examples.feature"
+      label="EATXT Examples"
+      version="1.0.0.qualifier"
+      provider-name="EATXT authors">
+
+   <license url="https://www.eclipse.org/legal/epl-2.0/">
+      Eclipse Public License v2.0, https://www.eclipse.org/legal/epl-2.0/
+   </license>
+
+</feature>
